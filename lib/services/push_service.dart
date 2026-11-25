@@ -4,9 +4,12 @@ import 'dart:io' show Platform;
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:lets_talk/apis/api_endpoint.dart';
+import 'package:lets_talk/Screens/stage_messages_screen.dart';
+import 'package:lets_talk/services/stage_messages.dart';
 
 /// 🔔 Push notifications from the server (notices, special class, attendance,
 /// stage unlocked, fee …).
@@ -41,6 +44,7 @@ class PushService {
 
       // Android: app is open → Firebase does NOT show it, so we show it
       FirebaseMessaging.onMessage.listen((m) {
+        if (m.data['type'] == 'stage_message') StageMessages.refresh(force: true); // 🔔 count
         final n = m.notification;
         if (n == null || !Platform.isAndroid) return;
         _local.show(
@@ -61,8 +65,29 @@ class PushService {
       });
 
       _fm.onTokenRefresh.listen((t) => _send(t));
+
+      // 📨 tap on a "message for your stage" notification → open Messages
+      FirebaseMessaging.onMessageOpenedApp.listen(_openFromPush);
+      _fm.getInitialMessage().then((m) {
+        if (m != null) {
+          // app was closed → wait until the home screen is ready
+          Future.delayed(const Duration(milliseconds: 1800), () => _openFromPush(m));
+        }
+      });
     } catch (e) {
       debugPrint('PushService init failed: $e');
+    }
+  }
+
+  static void _openFromPush(RemoteMessage m) {
+    if (m.data['type'] != 'stage_message') return;
+    try {
+      StageMessages.refresh(force: true);
+      if (Get.currentRoute != '/StageMessagesScreen') {
+        Get.to(() => const StageMessagesScreen(), routeName: '/StageMessagesScreen');
+      }
+    } catch (e) {
+      debugPrint('Open messages from push: $e');
     }
   }
 

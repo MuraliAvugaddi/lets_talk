@@ -59,7 +59,8 @@ class _TestScreenState extends State<TestScreen> {
     _loadOverview(language);
     final stage = (data['stage'] ?? '').toString();
     final n = stage.replaceAll(RegExp(r'[^0-9]'), '');
-    final access = authController.userData[language == 'English' ? 'englishAccess' : 'hindiAccess'];
+    final access = authController
+        .userData[language == 'English' ? 'englishAccess' : 'hindiAccess'];
     final mine = access is Map && access[stage] == true;
     if (data['action'] == 'published' && mine) {
       Get.snackbar(
@@ -84,7 +85,9 @@ class _TestScreenState extends State<TestScreen> {
     try {
       final res = await http
           .get(
-            Uri.parse("${ApiEndpoints.baseUrl}/test/user/test-overview?language=$language&userId=$userId"),
+            Uri.parse(
+              "${ApiEndpoints.baseUrl}/test/user/test-overview?language=$language&userId=$userId",
+            ),
             headers: _headers,
           )
           .timeout(const Duration(seconds: 20));
@@ -111,13 +114,16 @@ class _TestScreenState extends State<TestScreen> {
   }
 
   bool _isLocked(String language, String stageKey) {
-    final access = authController.userData[language == 'English' ? 'englishAccess' : 'hindiAccess'];
+    final access = authController
+        .userData[language == 'English' ? 'englishAccess' : 'hindiAccess'];
     if (access == null || access is! Map) return true;
     return access[stageKey] != true;
   }
 
   Future<void> _open(String language, int stage) async {
-    await Get.to(() => TestTakingScreen(language: language, stage: 'stage$stage'));
+    await Get.to(
+      () => TestTakingScreen(language: language, stage: 'stage$stage'),
+    );
     _loadOverview(language); // came back → show the new score right away
   }
 
@@ -126,7 +132,9 @@ class _TestScreenState extends State<TestScreen> {
     final isDark = theme.brightness == Brightness.dark;
     final surface = theme.colorScheme.surface;
     final text = theme.colorScheme.onSurface;
-    final secondary = theme.textTheme.bodyMedium?.color ?? theme.colorScheme.onSurface.withValues(alpha: 0.65);
+    final secondary =
+        theme.textTheme.bodyMedium?.color ??
+        theme.colorScheme.onSurface.withValues(alpha: 0.65);
 
     Get.dialog(
       Dialog(
@@ -135,7 +143,9 @@ class _TestScreenState extends State<TestScreen> {
         insetPadding: const EdgeInsets.symmetric(horizontal: 28),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(24),
-          side: BorderSide(color: isDark ? AppColors.darkBorder : AppColors.border),
+          side: BorderSide(
+            color: isDark ? AppColors.darkBorder : AppColors.border,
+          ),
         ),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(24, 26, 24, 22),
@@ -149,19 +159,31 @@ class _TestScreenState extends State<TestScreen> {
                   color: AppColors.yellow.withValues(alpha: 0.14),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(Icons.lock_rounded, color: AppColors.warning, size: 30),
+                child: const Icon(
+                  Icons.lock_rounded,
+                  color: AppColors.warning,
+                  size: 30,
+                ),
               ),
               const SizedBox(height: 18),
               Text(
                 'Stage locked',
                 textAlign: TextAlign.center,
-                style: GoogleFonts.poppins(color: text, fontSize: 19, fontWeight: FontWeight.w700),
+                style: GoogleFonts.poppins(
+                  color: text,
+                  fontSize: 19,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
               const SizedBox(height: 8),
               Text(
                 '$testName opens when the institute enables this stage for you.',
                 textAlign: TextAlign.center,
-                style: GoogleFonts.poppins(color: secondary, fontSize: 13, height: 1.5),
+                style: GoogleFonts.poppins(
+                  color: secondary,
+                  fontSize: 13,
+                  height: 1.5,
+                ),
               ),
               const SizedBox(height: 22),
               SizedBox(
@@ -173,9 +195,17 @@ class _TestScreenState extends State<TestScreen> {
                     backgroundColor: AppColors.navy,
                     foregroundColor: Colors.white,
                     elevation: 0,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
                   ),
-                  child: Text('OK', style: GoogleFonts.poppins(fontSize: 14, fontWeight: FontWeight.w600)),
+                  child: Text(
+                    'OK',
+                    style: GoogleFonts.poppins(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -192,7 +222,9 @@ class _TestScreenState extends State<TestScreen> {
     final background = theme.scaffoldBackgroundColor;
     final surface = theme.colorScheme.surface;
     final text = theme.colorScheme.onSurface;
-    final secondary = theme.textTheme.bodyMedium?.color ?? theme.colorScheme.onSurface.withValues(alpha: 0.65);
+    final secondary =
+        theme.textTheme.bodyMedium?.color ??
+        theme.colorScheme.onSurface.withValues(alpha: 0.65);
 
     return Scaffold(
       backgroundColor: background,
@@ -200,7 +232,12 @@ class _TestScreenState extends State<TestScreen> {
         bottom: false,
         child: Column(
           children: [
-            _buildHeader(surface: surface, text: text, secondary: secondary, isDark: isDark),
+            _buildHeader(
+              surface: surface,
+              text: text,
+              secondary: secondary,
+              isDark: isDark,
+            ),
             Expanded(
               child: RefreshIndicator(
                 color: AppColors.navy,
@@ -225,13 +262,26 @@ class _TestScreenState extends State<TestScreen> {
                   }
 
                   return ListView(
-                    physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+                    physics: const AlwaysScrollableScrollPhysics(
+                      parent: BouncingScrollPhysics(),
+                    ),
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
                     children: [
-                      _buildSummary(language: languages.first, done: done, open: open),
+                      _buildSummary(
+                        language: languages.first,
+                        done: done,
+                        open: open,
+                      ),
                       for (final language in languages) ...[
                         const SizedBox(height: 16),
-                        ..._languageSection(language, true, surface, text, secondary, isDark),
+                        ..._languageSection(
+                          language,
+                          true,
+                          surface,
+                          text,
+                          secondary,
+                          isDark,
+                        ),
                       ],
                     ],
                   );
@@ -246,34 +296,46 @@ class _TestScreenState extends State<TestScreen> {
 
   /// One course: unlocked stages as cards, locked stages folded into a single line
   List<Widget> _languageSection(
-      String language, bool showTitle, Color surface, Color text, Color secondary, bool isDark) {
+    String language,
+    bool showTitle,
+    Color surface,
+    Color text,
+    Color secondary,
+    bool isDark,
+  ) {
     final stages = _overview[language] ?? const {};
     final loading = _loading[language] == true && stages.isEmpty;
-    final unlocked = [for (var n = 1; n <= 7; n++) if (!_isLocked(language, 'stage$n')) n];
-    final locked = [for (var n = 1; n <= 7; n++) if (_isLocked(language, 'stage$n')) n];
+    final unlocked = [
+      for (var n = 1; n <= 7; n++)
+        if (!_isLocked(language, 'stage$n')) n,
+    ];
+    final locked = [
+      for (var n = 1; n <= 7; n++)
+        if (_isLocked(language, 'stage$n')) n,
+    ];
     final showLocked = _showLocked[language] == true;
     final enrolled = unlocked.isNotEmpty;
 
     Widget card(int n) => Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: _buildTestCard(
-            stageNumber: n,
-            language: language,
-            isLocked: _isLocked(language, 'stage$n'),
-            info: stages['stage$n'] ?? const <String, dynamic>{},
-            surface: surface,
-            text: text,
-            secondary: secondary,
-            isDark: isDark,
-            onTap: () {
-              if (_isLocked(language, 'stage$n')) {
-                _showAccessDeniedDialog('$language Stage $n test');
-              } else {
-                _open(language, n);
-              }
-            },
-          ),
-        );
+      padding: const EdgeInsets.only(bottom: 10),
+      child: _buildTestCard(
+        stageNumber: n,
+        language: language,
+        isLocked: _isLocked(language, 'stage$n'),
+        info: stages['stage$n'] ?? const <String, dynamic>{},
+        surface: surface,
+        text: text,
+        secondary: secondary,
+        isDark: isDark,
+        onTap: () {
+          if (_isLocked(language, 'stage$n')) {
+            _showAccessDeniedDialog('$language Stage $n test');
+          } else {
+            _open(language, n);
+          }
+        },
+      ),
+    );
 
     return [
       if (showTitle)
@@ -281,16 +343,28 @@ class _TestScreenState extends State<TestScreen> {
           padding: const EdgeInsets.only(bottom: 10, left: 2),
           child: Row(
             children: [
-              Icon(language == 'English' ? Icons.menu_book_rounded : Icons.translate_rounded,
-                  size: 17, color: AppColors.navy),
+              Icon(
+                language == 'English'
+                    ? Icons.menu_book_rounded
+                    : Icons.translate_rounded,
+                size: 17,
+                color: AppColors.navy,
+              ),
               const SizedBox(width: 7),
-              Text('$language course',
-                  style: GoogleFonts.poppins(color: text, fontSize: 14.5, fontWeight: FontWeight.w800)),
+              Text(
+                '$language course',
+                style: GoogleFonts.poppins(
+                  color: text,
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
               const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(
-                  color: (enrolled ? AppColors.teal : AppColors.textSecondary).withValues(alpha: 0.12),
+                  color: (enrolled ? AppColors.teal : AppColors.textSecondary)
+                      .withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
@@ -308,14 +382,21 @@ class _TestScreenState extends State<TestScreen> {
       if (loading)
         const Padding(
           padding: EdgeInsets.symmetric(vertical: 30),
-          child: Center(child: CircularProgressIndicator(color: AppColors.navy, strokeWidth: 2.5)),
+          child: Center(
+            child: CircularProgressIndicator(
+              color: AppColors.navy,
+              strokeWidth: 2.5,
+            ),
+          ),
         )
       else ...[
         ...unlocked.map(card),
         if (locked.isNotEmpty)
           InkWell(
             borderRadius: BorderRadius.circular(14),
-            onTap: () => setState(() => _showLocked[language] = !(_showLocked[language] ?? false)),
+            onTap: () => setState(
+              () => _showLocked[language] = !(_showLocked[language] ?? false),
+            ),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
               child: Row(
@@ -327,12 +408,28 @@ class _TestScreenState extends State<TestScreen> {
                       enrolled
                           ? '${locked.length} more stage${locked.length == 1 ? '' : 's'} locked'
                           : 'All 7 stages locked — ask the institute to join $language',
-                      style: GoogleFonts.poppins(color: secondary, fontSize: 12, fontWeight: FontWeight.w600),
+                      style: GoogleFonts.poppins(
+                        color: secondary,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
-                  Text(showLocked ? 'Hide' : 'Show',
-                      style: GoogleFonts.poppins(color: AppColors.navy, fontSize: 12, fontWeight: FontWeight.w700)),
-                  Icon(showLocked ? Icons.expand_less_rounded : Icons.expand_more_rounded, color: AppColors.navy, size: 20),
+                  Text(
+                    showLocked ? 'Hide' : 'Show',
+                    style: GoogleFonts.poppins(
+                      color: AppColors.navy,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Icon(
+                    showLocked
+                        ? Icons.expand_less_rounded
+                        : Icons.expand_more_rounded,
+                    color: AppColors.navy,
+                    size: 20,
+                  ),
                 ],
               ),
             ),
@@ -365,18 +462,34 @@ class _TestScreenState extends State<TestScreen> {
                   ),
                   borderRadius: BorderRadius.circular(15),
                 ),
-                child: const Icon(Icons.assignment_rounded, color: Colors.white, size: 23),
+                child: const Icon(
+                  Icons.assignment_rounded,
+                  color: Colors.white,
+                  size: 23,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Assessment',
-                        style: GoogleFonts.poppins(color: secondary, fontSize: 11, fontWeight: FontWeight.w500)),
-                    Text('Take a Test',
-                        style: GoogleFonts.poppins(
-                            color: text, fontSize: 21, fontWeight: FontWeight.w700, height: 1.15)),
+                    Text(
+                      'Assessment',
+                      style: GoogleFonts.poppins(
+                        color: secondary,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    Text(
+                      'Take a Test',
+                      style: GoogleFonts.poppins(
+                        color: text,
+                        fontSize: 21,
+                        fontWeight: FontWeight.w700,
+                        height: 1.15,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -387,7 +500,11 @@ class _TestScreenState extends State<TestScreen> {
     );
   }
 
-  Widget _buildSummary({required String language, required int done, required int open}) {
+  Widget _buildSummary({
+    required String language,
+    required int done,
+    required int open,
+  }) {
     return Container(
       padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
@@ -407,8 +524,13 @@ class _TestScreenState extends State<TestScreen> {
               color: Colors.white.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(15),
             ),
-            child: Icon(language == 'English' ? Icons.menu_book_rounded : Icons.translate_rounded,
-                color: AppColors.yellow, size: 24),
+            child: Icon(
+              language == 'English'
+                  ? Icons.menu_book_rounded
+                  : Icons.translate_rounded,
+              color: AppColors.yellow,
+              size: 24,
+            ),
           ),
           const SizedBox(width: 13),
           Expanded(
@@ -416,13 +538,26 @@ class _TestScreenState extends State<TestScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  open > 0 ? '$open test${open == 1 ? '' : 's'} waiting for you' : (done > 0 ? 'You are all caught up 🎉' : 'No tests right now'),
-                  style: GoogleFonts.poppins(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w700),
+                  open > 0
+                      ? '$open test${open == 1 ? '' : 's'} waiting for you'
+                      : (done > 0
+                            ? 'You are all caught up 🎉'
+                            : 'No tests right now'),
+                  style: GoogleFonts.poppins(
+                    color: Colors.white,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  open == 0 && done == 0 ? 'New tests appear here automatically' : '$done completed • results are saved forever',
-                  style: GoogleFonts.poppins(color: Colors.white.withValues(alpha: 0.76), fontSize: 11),
+                  open == 0 && done == 0
+                      ? 'New tests appear here automatically'
+                      : '$done completed • results are saved forever',
+                  style: GoogleFonts.poppins(
+                    color: Colors.white.withValues(alpha: 0.76),
+                    fontSize: 11,
+                  ),
                 ),
               ],
             ),
@@ -481,6 +616,10 @@ class _TestScreenState extends State<TestScreen> {
       icon = Icons.hourglass_top_rounded;
     }
 
+    // 🎨 stage level colour (same as the home screens): 1–2 teal, 3–4 yellow, 5–7 blue
+    final Color accent = _stageColor(stageNumber);
+    final Color ink = _stageInk(stageNumber, isDark);
+
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -492,10 +631,16 @@ class _TestScreenState extends State<TestScreen> {
             color: surface,
             borderRadius: BorderRadius.circular(18),
             border: Border.all(
-              color: available && !completed && !isLocked
-                  ? AppColors.teal.withValues(alpha: 0.55)
-                  : (isDark ? AppColors.darkBorder : AppColors.border),
-              width: available && !completed && !isLocked ? 1.4 : 1,
+              color: isLocked
+                  ? (isDark ? AppColors.darkBorder : AppColors.border)
+                  : accent.withValues(
+                      alpha: available && !completed
+                          ? (isDark
+                                ? 0.55
+                                : 0.45) // test waiting → a bit stronger
+                          : (isDark ? 0.40 : 0.32),
+                    ),
+              width: 1.1,
             ),
           ),
           child: Row(
@@ -505,12 +650,23 @@ class _TestScreenState extends State<TestScreen> {
                 height: 46,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: c.withValues(alpha: 0.12),
+                  color: isLocked
+                      ? c.withValues(alpha: 0.12)
+                      : accent.withValues(alpha: isDark ? 0.12 : 0.08),
                   borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: isLocked
+                        ? Colors.transparent
+                        : accent.withValues(alpha: isDark ? 0.40 : 0.30),
+                  ),
                 ),
                 child: Text(
                   stageNumber.toString().padLeft(2, '0'),
-                  style: GoogleFonts.poppins(color: c, fontSize: 14, fontWeight: FontWeight.w800),
+                  style: GoogleFonts.poppins(
+                    color: isLocked ? c : ink,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
               const SizedBox(width: 12),
@@ -520,21 +676,32 @@ class _TestScreenState extends State<TestScreen> {
                   children: [
                     Text(
                       'Stage $stageNumber Assessment',
-                      style: GoogleFonts.poppins(color: text, fontSize: 14, fontWeight: FontWeight.w700),
+                      style: GoogleFonts.poppins(
+                        color: text,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       subtitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.poppins(color: secondary, fontSize: 10.5, fontWeight: FontWeight.w500),
+                      style: GoogleFonts.poppins(
+                        color: secondary,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                   ],
                 ),
               ),
               const SizedBox(width: 8),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   color: c.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(20),
@@ -544,7 +711,14 @@ class _TestScreenState extends State<TestScreen> {
                   children: [
                     Icon(icon, size: 14, color: c),
                     const SizedBox(width: 4),
-                    Text(badge, style: GoogleFonts.poppins(color: c, fontSize: 11, fontWeight: FontWeight.w800)),
+                    Text(
+                      badge,
+                      style: GoogleFonts.poppins(
+                        color: c,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -554,4 +728,20 @@ class _TestScreenState extends State<TestScreen> {
       ),
     );
   }
+
+  // 🎨 colours from the "7 stages towards mastery" poster (same as the home screens)
+  static const Color _posterTeal = Color(0xFF3A939B); // stage 1–2
+  static const Color _posterTealText = Color(0xFF2FA79B);
+  static const Color _posterYellow = Color(0xFFF8C032); // stage 3–4
+  static const Color _posterYellowText = Color(0xFFD6A420);
+  static const Color _posterBlue = Color(0xFF12509A); // stage 5–7
+
+  Color _stageColor(int n) =>
+      n <= 2 ? _posterTeal : (n <= 4 ? _posterYellow : _posterBlue);
+
+  Color _stageInk(int n, bool isDark) => n <= 2
+      ? _posterTealText
+      : (n <= 4
+            ? (isDark ? _posterYellow : _posterYellowText)
+            : (isDark ? AppColors.periwinkle : _posterBlue));
 }

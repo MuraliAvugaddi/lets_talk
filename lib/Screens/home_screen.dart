@@ -15,6 +15,7 @@ import 'package:lets_talk/services/app_update_checker.dart';
 import 'package:lets_talk/services/class_reminder.dart';
 import 'package:lets_talk/services/stage_access.dart';
 import 'package:lets_talk/services/material_store.dart';
+import 'package:lets_talk/Screens/stage_messages_screen.dart';
 
 // ============================================================
 // ENGLISH STAGE SCREENS
@@ -149,7 +150,7 @@ class _LearnScreenState extends State<LearnScreen> with WidgetsBindingObserver {
       _showPromoPopup();
     }
     // 📚 new / updated study material from the admin → saved on the phone
-    MaterialStore.syncForUser(authController.userData);
+    MaterialStore.syncForUser(authController.userData, force: true);
   }
 
   // 🎬 Admin poster / reel popup (once per app open, X closes it)
@@ -550,6 +551,9 @@ class _LearnScreenState extends State<LearnScreen> with WidgetsBindingObserver {
                     ],
                   ),
                 ),
+                const SizedBox(width: 8),
+                // 🔔 messages from the institute for MY stage (red count = new)
+                const StageMessagesBell(),
               ],
             ),
             const SizedBox(height: 17),
@@ -784,7 +788,7 @@ class _LearnScreenState extends State<LearnScreen> with WidgetsBindingObserver {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'English Study Material',
+                    'English Study Material👇',
                     style: GoogleFonts.poppins(
                       color: text,
                       fontSize: 17,
@@ -793,7 +797,7 @@ class _LearnScreenState extends State<LearnScreen> with WidgetsBindingObserver {
                   ),
                   const SizedBox(height: 1),
                   Text(
-                    'Learn step by step and build your confidence',
+                    'Learn stage by stage and build your confidence',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.poppins(
@@ -1375,7 +1379,10 @@ class _LearnScreenState extends State<LearnScreen> with WidgetsBindingObserver {
     required Widget destination,
     required bool isLocked,
   }) {
-    final Color iconColor = isLocked ? AppColors.textSecondary : AppColors.navy;
+    // 🎨 unlocked → the stage's level colour (poster): 1–2 teal, 3–4 yellow, 5–7 blue
+    final Color accent = _stageColor(stageNum);
+    final Color ink = _stageInk(stageNum, isDark);
+    final Color iconColor = isLocked ? AppColors.textSecondary : ink;
 
     return SizedBox(
       width: 56,
@@ -1398,12 +1405,12 @@ class _LearnScreenState extends State<LearnScreen> with WidgetsBindingObserver {
                         ? (isDark
                               ? AppColors.darkSurface2
                               : AppColors.surfaceSoft)
-                        : AppColors.teal.withValues(alpha: 0.08),
+                        : accent.withValues(alpha: isDark ? 0.10 : 0.06),
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(
                       color: isLocked
                           ? (isDark ? AppColors.darkBorder : AppColors.border)
-                          : AppColors.teal.withValues(alpha: 0.35),
+                          : accent.withValues(alpha: isDark ? 0.40 : 0.32),
                       width: 1.1,
                     ),
                   ),
@@ -1422,8 +1429,8 @@ class _LearnScreenState extends State<LearnScreen> with WidgetsBindingObserver {
                     child: Container(
                       width: 16,
                       height: 16,
-                      decoration: const BoxDecoration(
-                        color: AppColors.teal,
+                      decoration: BoxDecoration(
+                        color: accent,
                         shape: BoxShape.circle,
                       ),
                       child: const Icon(
@@ -1442,7 +1449,9 @@ class _LearnScreenState extends State<LearnScreen> with WidgetsBindingObserver {
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
               style: GoogleFonts.poppins(
-                color: isLocked ? AppColors.textSecondary : AppColors.deepNavy,
+                color: isLocked
+                    ? AppColors.textSecondary
+                    : (isDark ? AppColors.darkText : AppColors.deepNavy),
                 fontSize: 8.5,
                 fontWeight: isLocked ? FontWeight.w500 : FontWeight.w600,
               ),

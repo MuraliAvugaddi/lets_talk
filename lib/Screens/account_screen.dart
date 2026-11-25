@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
@@ -52,7 +53,8 @@ class _AccountScreenState extends State<AccountScreen> {
   final String techSupportPhone = "9398315945";
 
   // 🔒 Privacy policy (same link as in App Store Connect / Play Console)
-  static const String privacyPolicyUrl = "https://sites.google.com/view/lets-speak-privacy-policy/home";
+  static const String privacyPolicyUrl =
+      "https://sites.google.com/view/lets-speak-privacy-policy/home";
 
   Future<void> _openPrivacyPolicy() async {
     final Uri url = Uri.parse(privacyPolicyUrl);
@@ -156,9 +158,8 @@ class _AccountScreenState extends State<AccountScreen> {
                         onTap: () => Get.back(),
                         child: Icon(
                           Icons.close_rounded,
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.onSurface.withOpacity(0.54),
+                          color: Theme.of(context).colorScheme.onSurface
+                              .withOpacity(0.54),
                         ),
                       ),
                     ],
@@ -167,9 +168,8 @@ class _AccountScreenState extends State<AccountScreen> {
                   Text(
                     "Tell us about your learning experience with Let's Speak.",
                     style: GoogleFonts.poppins(
-                      color: Theme.of(
-                        context,
-                      ).colorScheme.onSurface.withOpacity(0.60),
+                      color: Theme.of(context).colorScheme.onSurface
+                          .withOpacity(0.60),
                       fontSize: 12,
                     ),
                   ),
@@ -203,9 +203,8 @@ class _AccountScreenState extends State<AccountScreen> {
                     decoration: InputDecoration(
                       hintText: "Write your feedback or review here...",
                       hintStyle: GoogleFonts.poppins(
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.onSurface.withOpacity(0.38),
+                        color: Theme.of(context).colorScheme.onSurface
+                            .withOpacity(0.38),
                         fontSize: 12,
                       ),
                       filled: true,
@@ -257,8 +256,11 @@ class _AccountScreenState extends State<AccountScreen> {
                                   Uri.parse(ApiEndpoints.submitFeedback),
                                   headers: {
                                     "Content-Type": "application/json",
-                                    if ((controller.box.read('token') ?? '').toString().isNotEmpty)
-                                      "Authorization": "Bearer ${controller.box.read('token')}",
+                                    if ((controller.box.read('token') ?? '')
+                                        .toString()
+                                        .isNotEmpty)
+                                      "Authorization":
+                                          "Bearer ${controller.box.read('token')}",
                                   },
                                   body: jsonEncode({
                                     "userId": userData['id'] ?? userData['_id'],
@@ -400,14 +402,31 @@ class _AccountScreenState extends State<AccountScreen> {
                   final mode = (controller.userData['mode'] ?? "online")
                       .toString();
                   final isOnline = mode.toLowerCase() == "online";
-                  final photoUrl = (controller.userData['photoUrl'] ?? '').toString();
+                  final photoUrl = (controller.userData['photoUrl'] ?? '')
+                      .toString();
 
                   // ---- numbers for the quick-stats row ----
-                  int stagesOn(dynamic m) => m is Map ? m.values.where((v) => v == true).length : 0;
+                  int stagesOn(dynamic m) =>
+                      m is Map ? m.values.where((v) => v == true).length : 0;
                   final en = stagesOn(controller.userData['englishAccess']);
                   final hi = stagesOn(controller.userData['hindiAccess']);
-                  final feePaid = (controller.userData['feeStatus'] ?? '').toString() == 'paid';
-                  final joined = DateTime.tryParse((controller.userData['createdAt'] ?? '').toString())?.toLocal();
+                  final feePaid =
+                      (controller.userData['feeStatus'] ?? '').toString() ==
+                      'paid';
+                  // 💰 part payment → "₹1200 left"
+                  int toInt(dynamic v) =>
+                      num.tryParse('${v ?? 0}')?.round() ?? 0;
+                  final int feeLeft =
+                      (controller.userData['feePaymentStatus'] ?? '')
+                              .toString() ==
+                          'partial'
+                      ? (toInt(controller.userData['feeAmountDue']) -
+                                toInt(controller.userData['feeAmountPaid']))
+                            .clamp(0, 1 << 30)
+                      : 0;
+                  final joined = DateTime.tryParse(
+                    (controller.userData['createdAt'] ?? '').toString(),
+                  )?.toLocal();
                   final initials = name
                       .trim()
                       .split(RegExp(r'\s+'))
@@ -416,39 +435,66 @@ class _AccountScreenState extends State<AccountScreen> {
                       .map((w) => w[0].toUpperCase())
                       .join();
 
-                  Widget stat(String value, String label, IconData icon) => Expanded(
+                  Widget stat(String value, String label, IconData icon) =>
+                      Expanded(
                         child: Column(
                           children: [
-                            Icon(icon, color: Colors.white.withOpacity(0.85), size: 18),
+                            Icon(
+                              icon,
+                              color: Colors.white.withOpacity(0.85),
+                              size: 18,
+                            ),
                             const SizedBox(height: 4),
-                            Text(value,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.poppins(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800, height: 1.1)),
-                            Text(label,
-                                style: GoogleFonts.poppins(color: Colors.white.withOpacity(0.75), fontSize: 10, fontWeight: FontWeight.w500)),
+                            Text(
+                              value,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.poppins(
+                                color: Colors.white,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                                height: 1.1,
+                              ),
+                            ),
+                            Text(
+                              label,
+                              style: GoogleFonts.poppins(
+                                color: Colors.white.withOpacity(0.75),
+                                fontSize: 10,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
                           ],
                         ),
                       );
 
                   Widget chip(IconData icon, String text) => Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.16),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: Colors.white.withOpacity(0.25)),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.16),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: Colors.white.withOpacity(0.25)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(icon, size: 13, color: Colors.white),
+                        const SizedBox(width: 5),
+                        Text(
+                          text,
+                          style: GoogleFonts.poppins(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.4,
+                          ),
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(icon, size: 13, color: Colors.white),
-                            const SizedBox(width: 5),
-                            Text(text,
-                                style: GoogleFonts.poppins(
-                                    color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 0.4)),
-                          ],
-                        ),
-                      );
+                      ],
+                    ),
+                  );
 
                   // 🌟 Big, colourful profile card
                   return Container(
@@ -458,11 +504,17 @@ class _AccountScreenState extends State<AccountScreen> {
                       gradient: const LinearGradient(
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
-                        colors: [Color(0xFF0E466D), Color(0xFF155A88), Color(0xFF1F9BA6)],
+                        colors: [
+                          Color(0xFF0E466D),
+                          Color(0xFF155A88),
+                          Color(0xFF1F9BA6),
+                        ],
                       ),
                       boxShadow: [
                         BoxShadow(
-                          color: AppColors.navy.withOpacity(isDark ? 0.35 : 0.28),
+                          color: AppColors.navy.withOpacity(
+                            isDark ? 0.35 : 0.28,
+                          ),
                           blurRadius: 24,
                           offset: const Offset(0, 10),
                         ),
@@ -479,7 +531,10 @@ class _AccountScreenState extends State<AccountScreen> {
                             child: Container(
                               width: 150,
                               height: 150,
-                              decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withOpacity(0.07)),
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: Colors.white.withOpacity(0.07),
+                              ),
                             ),
                           ),
                           Positioned(
@@ -488,7 +543,10 @@ class _AccountScreenState extends State<AccountScreen> {
                             child: Container(
                               width: 120,
                               height: 120,
-                              decoration: BoxDecoration(shape: BoxShape.circle, color: AppColors.yellow.withOpacity(0.10)),
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: AppColors.yellow.withOpacity(0.10),
+                              ),
                             ),
                           ),
                           Padding(
@@ -505,15 +563,23 @@ class _AccountScreenState extends State<AccountScreen> {
                                       decoration: const BoxDecoration(
                                         shape: BoxShape.circle,
                                         gradient: LinearGradient(
-                                          colors: [AppColors.teal, AppColors.yellow],
+                                          colors: [
+                                            AppColors.teal,
+                                            AppColors.yellow,
+                                          ],
                                           begin: Alignment.topLeft,
                                           end: Alignment.bottomRight,
                                         ),
                                       ),
                                       child: GestureDetector(
-                                        onTap: () => Get.to(() => const EditProfileScreen()),
+                                        onTap: () => Get.to(
+                                          () => const EditProfileScreen(),
+                                        ),
                                         child: Container(
-                                          decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.white),
+                                          decoration: const BoxDecoration(
+                                            shape: BoxShape.circle,
+                                            color: Colors.white,
+                                          ),
                                           alignment: Alignment.center,
                                           clipBehavior: Clip.antiAlias,
                                           child: photoUrl.isNotEmpty
@@ -522,17 +588,32 @@ class _AccountScreenState extends State<AccountScreen> {
                                                   width: 75,
                                                   height: 75,
                                                   fit: BoxFit.cover,
-                                                  errorBuilder: (_, __, ___) => Text(
-                                                    initials.isEmpty ? "U" : initials,
-                                                    style: GoogleFonts.poppins(
-                                                        color: AppColors.navy, fontSize: 26, fontWeight: FontWeight.w800),
-                                                  ),
+                                                  errorBuilder: (_, __, ___) =>
+                                                      Text(
+                                                        initials.isEmpty
+                                                            ? "U"
+                                                            : initials,
+                                                        style:
+                                                            GoogleFonts.poppins(
+                                                              color: AppColors
+                                                                  .navy,
+                                                              fontSize: 26,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w800,
+                                                            ),
+                                                      ),
                                                 )
                                               : Text(
-                                                  initials.isEmpty ? "U" : initials,
+                                                  initials.isEmpty
+                                                      ? "U"
+                                                      : initials,
                                                   style: GoogleFonts.poppins(
                                                     color: AppColors.navy,
-                                                    fontSize: initials.length > 1 ? 26 : 32,
+                                                    fontSize:
+                                                        initials.length > 1
+                                                        ? 26
+                                                        : 32,
                                                     fontWeight: FontWeight.w800,
                                                   ),
                                                 ),
@@ -542,12 +623,18 @@ class _AccountScreenState extends State<AccountScreen> {
                                     const SizedBox(width: 16),
                                     Expanded(
                                       child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
                                         children: [
                                           Text(
                                             'Hello 👋',
                                             style: GoogleFonts.poppins(
-                                                color: Colors.white.withOpacity(0.8), fontSize: 12, fontWeight: FontWeight.w500),
+                                              color: Colors.white.withOpacity(
+                                                0.8,
+                                              ),
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w500,
+                                            ),
                                           ),
                                           Text(
                                             name,
@@ -563,12 +650,22 @@ class _AccountScreenState extends State<AccountScreen> {
                                           const SizedBox(height: 2),
                                           Row(
                                             children: [
-                                              Icon(Icons.phone_rounded, size: 13, color: Colors.white.withOpacity(0.8)),
+                                              Icon(
+                                                Icons.phone_rounded,
+                                                size: 13,
+                                                color: Colors.white.withOpacity(
+                                                  0.8,
+                                                ),
+                                              ),
                                               const SizedBox(width: 4),
                                               Text(
                                                 phone,
                                                 style: GoogleFonts.poppins(
-                                                    color: Colors.white.withOpacity(0.85), fontSize: 12.5, fontWeight: FontWeight.w500),
+                                                  color: Colors.white
+                                                      .withOpacity(0.85),
+                                                  fontSize: 12.5,
+                                                  fontWeight: FontWeight.w500,
+                                                ),
                                               ),
                                             ],
                                           ),
@@ -584,29 +681,52 @@ class _AccountScreenState extends State<AccountScreen> {
                                     spacing: 8,
                                     runSpacing: 6,
                                     children: [
-                                      chip(isOnline ? Icons.wifi_rounded : Icons.location_on_rounded,
-                                          isOnline ? 'ONLINE STUDENT' : 'OFFLINE STUDENT'),
-                                      chip(Icons.verified_rounded, "LET'S SPEAK MEMBER"),
+                                      chip(
+                                        isOnline
+                                            ? Icons.wifi_rounded
+                                            : Icons.location_on_rounded,
+                                        isOnline
+                                            ? 'ONLINE STUDENT'
+                                            : 'OFFLINE STUDENT',
+                                      ),
+                                      chip(
+                                        Icons.verified_rounded,
+                                        "LET'S SPEAK MEMBER",
+                                      ),
                                       // ✏️ edit name / photo / phone
                                       GestureDetector(
-                                        onTap: () => Get.to(() => const EditProfileScreen()),
+                                        onTap: () => Get.to(
+                                          () => const EditProfileScreen(),
+                                        ),
                                         child: Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 10,
+                                            vertical: 5,
+                                          ),
                                           decoration: BoxDecoration(
                                             color: AppColors.yellow,
-                                            borderRadius: BorderRadius.circular(20),
+                                            borderRadius: BorderRadius.circular(
+                                              20,
+                                            ),
                                           ),
                                           child: Row(
                                             mainAxisSize: MainAxisSize.min,
                                             children: [
-                                              const Icon(Icons.edit_rounded, size: 13, color: AppColors.deepNavy),
+                                              const Icon(
+                                                Icons.edit_rounded,
+                                                size: 13,
+                                                color: AppColors.deepNavy,
+                                              ),
                                               const SizedBox(width: 5),
-                                              Text('EDIT PROFILE',
-                                                  style: GoogleFonts.poppins(
-                                                      color: AppColors.deepNavy,
-                                                      fontSize: 10,
-                                                      fontWeight: FontWeight.w800,
-                                                      letterSpacing: 0.4)),
+                                              Text(
+                                                'EDIT PROFILE',
+                                                style: GoogleFonts.poppins(
+                                                  color: AppColors.deepNavy,
+                                                  fontSize: 10,
+                                                  fontWeight: FontWeight.w800,
+                                                  letterSpacing: 0.4,
+                                                ),
+                                              ),
                                             ],
                                           ),
                                         ),
@@ -617,22 +737,46 @@ class _AccountScreenState extends State<AccountScreen> {
                                 const SizedBox(height: 16),
                                 // quick stats
                                 Container(
-                                  padding: const EdgeInsets.symmetric(vertical: 12),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 12,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: Colors.white.withOpacity(0.12),
                                     borderRadius: BorderRadius.circular(18),
                                   ),
                                   child: Row(
                                     children: [
-                                      stat('${en + hi}', 'Classes', Icons.school_rounded),
-                                      Container(width: 1, height: 36, color: Colors.white24),
                                       stat(
-                                        en > 0 && hi > 0 ? 'Eng + Hin' : (hi > 0 ? 'Hindi' : 'English'),
+                                        '${en + hi}',
+                                        'Classes',
+                                        Icons.school_rounded,
+                                      ),
+                                      Container(
+                                        width: 1,
+                                        height: 36,
+                                        color: Colors.white24,
+                                      ),
+                                      stat(
+                                        en > 0 && hi > 0
+                                            ? 'Eng + Hin'
+                                            : (hi > 0 ? 'Hindi' : 'English'),
                                         'Course',
                                         Icons.translate_rounded,
                                       ),
-                                      Container(width: 1, height: 36, color: Colors.white24),
-                                      stat(feePaid ? 'Paid ✓' : 'Due', 'This month', Icons.account_balance_wallet_rounded),
+                                      Container(
+                                        width: 1,
+                                        height: 36,
+                                        color: Colors.white24,
+                                      ),
+                                      stat(
+                                        feePaid
+                                            ? 'Paid ✓'
+                                            : (feeLeft > 0
+                                                  ? '₹$feeLeft left'
+                                                  : 'Due'),
+                                        'This month',
+                                        Icons.account_balance_wallet_rounded,
+                                      ),
                                     ],
                                   ),
                                 ),
@@ -640,7 +784,10 @@ class _AccountScreenState extends State<AccountScreen> {
                                   const SizedBox(height: 10),
                                   Text(
                                     'Learning with us since ${DateFormat('d MMM yyyy').format(joined)}',
-                                    style: GoogleFonts.poppins(color: Colors.white.withOpacity(0.7), fontSize: 10.5),
+                                    style: GoogleFonts.poppins(
+                                      color: Colors.white.withOpacity(0.7),
+                                      fontSize: 10.5,
+                                    ),
                                   ),
                                 ],
                               ],
@@ -658,7 +805,9 @@ class _AccountScreenState extends State<AccountScreen> {
                 Obx(() {
                   final stages = _enabledStages();
                   if (stages.isEmpty) {
-                    final slot = BatchSlots.find(controller.userData['batchTime']);
+                    final slot = BatchSlots.find(
+                      controller.userData['batchTime'],
+                    );
                     return _classTimingCard(context, slot);
                   }
                   return _stageTimingsCard(context, stages);
@@ -670,6 +819,7 @@ class _AccountScreenState extends State<AccountScreen> {
                   context,
                   "ACCOUNT & LEARNING",
                   Icons.auto_awesome_rounded,
+                  logo: true, // 🖼 Let's Speak logo instead of the ✨ stars
                 ),
 
                 const SizedBox(height: 10),
@@ -862,11 +1012,7 @@ class _AccountScreenState extends State<AccountScreen> {
                 const SizedBox(height: 24),
 
                 // 🔒 PRIVACY
-                _sectionLabel(
-                  context,
-                  "PRIVACY",
-                  Icons.privacy_tip_rounded,
-                ),
+                _sectionLabel(context, "PRIVACY", Icons.privacy_tip_rounded),
 
                 const SizedBox(height: 10),
 
@@ -949,46 +1095,52 @@ class _AccountScreenState extends State<AccountScreen> {
         final key = 'stage$i';
         if (access[key] != true) continue;
         final own = batches is Map ? BatchSlots.labelOf(batches[key]) : '';
-        out.add(_StageTiming(
-          language: lang,
-          stage: key,
-          title: '$lang • Stage $i',
-          timing: own.isNotEmpty ? own : defaultTiming,
-          own: own.isNotEmpty,
-        ));
+        out.add(
+          _StageTiming(
+            language: lang,
+            stage: key,
+            title: '$lang • Stage $i',
+            timing: own.isNotEmpty ? own : defaultTiming,
+            own: own.isNotEmpty,
+          ),
+        );
       }
     }
     return out;
   }
 
   Widget _miniChip(IconData icon, String text, Color color) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        decoration: BoxDecoration(
-          color: color.withOpacity(0.12),
-          borderRadius: BorderRadius.circular(20),
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+    decoration: BoxDecoration(
+      color: color.withOpacity(0.12),
+      borderRadius: BorderRadius.circular(20),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 11, color: color),
+        const SizedBox(width: 4),
+        Text(
+          text,
+          style: GoogleFonts.poppins(
+            color: color,
+            fontSize: 8.5,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 0.6,
+          ),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 11, color: color),
-            const SizedBox(width: 4),
-            Text(
-              text,
-              style: GoogleFonts.poppins(color: color, fontSize: 8.5, fontWeight: FontWeight.w800, letterSpacing: 0.6),
-            ),
-          ],
-        ),
-      );
+      ],
+    ),
+  );
 
   /// ONE tap row: "My class timings • 7 classes" → opens the full timings page
-  Widget _stageTimingsCard(
-    BuildContext context,
-    List<_StageTiming> stages,
-  ) {
+  Widget _stageTimingsCard(BuildContext context, List<_StageTiming> stages) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final textColor = theme.colorScheme.onSurface;
-    final missing = stages.where((s) => BatchSlots.find(s.timing) == null).length;
+    final missing = stages
+        .where((s) => BatchSlots.find(s.timing) == null)
+        .length;
     final en = stages.where((s) => s.language == 'English').length;
     final hi = stages.length - en;
     final next = _nextClass(stages);
@@ -996,58 +1148,97 @@ class _AccountScreenState extends State<AccountScreen> {
     final subtitle = missing > 0
         ? '$missing timing${missing == 1 ? '' : 's'} not set — tap to choose'
         : next != null
-            ? 'Next: ${next.$1} at ${next.$2}'
-            : [if (en > 0) 'English $en', if (hi > 0) 'Hindi $hi'].join(' • ');
+        ? 'Next: ${next.$1} at ${next.$2}'
+        : [if (en > 0) 'English $en', if (hi > 0) 'Hindi $hi'].join(' • ');
     final accent = missing > 0 ? AppColors.yellow : AppColors.teal;
 
     return Material(
       color: Colors.transparent,
       child: InkWell(
         borderRadius: BorderRadius.circular(18),
-        onTap: () => Get.to(() => _MyTimingsPage(
-              stages: _enabledStages,
-              onChange: (ctx, st) => _showBatchPicker(ctx, language: st.language, stage: st.stage, title: st.title),
-            )),
+        onTap: () => Get.to(
+          () => _MyTimingsPage(
+            stages: _enabledStages,
+            onChange: (ctx, st) => _showBatchPicker(
+              ctx,
+              language: st.language,
+              stage: st.stage,
+              title: st.title,
+            ),
+          ),
+        ),
         child: Ink(
           padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
           decoration: BoxDecoration(
             color: isDark ? theme.cardColor : Colors.white,
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: accent.withOpacity(missing > 0 ? 0.7 : 0.35)),
+            border: Border.all(
+              color: accent.withOpacity(missing > 0 ? 0.7 : 0.35),
+            ),
           ),
           child: Row(
             children: [
               Container(
                 width: 44,
                 height: 44,
-                decoration: BoxDecoration(color: accent.withOpacity(0.14), borderRadius: BorderRadius.circular(13)),
-                child: Icon(Icons.schedule_rounded,
-                    color: missing > 0 ? (isDark ? AppColors.yellow : AppColors.deepNavy) : AppColors.teal, size: 23),
+                decoration: BoxDecoration(
+                  color: accent.withOpacity(0.14),
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: Icon(
+                  Icons.schedule_rounded,
+                  color: missing > 0
+                      ? (isDark ? AppColors.yellow : AppColors.deepNavy)
+                      : AppColors.teal,
+                  size: 23,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('My class timings',
-                        style: GoogleFonts.poppins(color: textColor, fontSize: 14, fontWeight: FontWeight.w700)),
-                    Text(subtitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.poppins(color: textColor.withOpacity(0.6), fontSize: 11)),
+                    Text(
+                      'My class timings',
+                      style: GoogleFonts.poppins(
+                        color: textColor,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.poppins(
+                        color: textColor.withOpacity(0.6),
+                        fontSize: 11,
+                      ),
+                    ),
                   ],
                 ),
               ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                decoration: BoxDecoration(color: accent.withOpacity(0.14), borderRadius: BorderRadius.circular(20)),
-                child: Text('${stages.length} class${stages.length == 1 ? '' : 'es'}',
-                    style: GoogleFonts.poppins(
-                        color: missing > 0 ? (isDark ? AppColors.yellow : AppColors.deepNavy) : AppColors.teal,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w800)),
+                decoration: BoxDecoration(
+                  color: accent.withOpacity(0.14),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  '${stages.length} class${stages.length == 1 ? '' : 'es'}',
+                  style: GoogleFonts.poppins(
+                    color: missing > 0
+                        ? (isDark ? AppColors.yellow : AppColors.deepNavy)
+                        : AppColors.teal,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
               ),
-              Icon(Icons.chevron_right_rounded, color: textColor.withOpacity(0.4)),
+              Icon(
+                Icons.chevron_right_rounded,
+                color: textColor.withOpacity(0.4),
+              ),
             ],
           ),
         ),
@@ -1064,14 +1255,16 @@ class _AccountScreenState extends State<AccountScreen> {
     BatchSlot? bestSlot;
     for (final st in stages) {
       final slot = BatchSlots.find(st.timing);
-      if (slot == null || slot.startMinutes + 90 < mins) continue; // already finished
+      if (slot == null || slot.startMinutes + 90 < mins)
+        continue; // already finished
       if (bestSlot == null || slot.startMinutes < bestSlot.startMinutes) {
         best = st;
         bestSlot = slot;
       }
     }
     if (best == null || bestSlot == null) return null;
-    final short = '${best.language == 'Hindi' ? 'Hindi' : 'English'} Stage ${best.stage.replaceAll('stage', '')}';
+    final short =
+        '${best.language == 'Hindi' ? 'Hindi' : 'English'} Stage ${best.stage.replaceAll('stage', '')}';
     return (short, '${bestSlot.start} ${bestSlot.period}');
   }
 
@@ -1093,7 +1286,10 @@ class _AccountScreenState extends State<AccountScreen> {
           decoration: BoxDecoration(
             color: isDark ? theme.cardColor : const Color(0xFFF7FBFD),
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: accent.withOpacity(notSet ? 0.65 : 0.30), width: notSet ? 1.4 : 1),
+            border: Border.all(
+              color: accent.withOpacity(notSet ? 0.65 : 0.30),
+              width: notSet ? 1.4 : 1,
+            ),
           ),
           child: Row(
             children: [
@@ -1105,7 +1301,11 @@ class _AccountScreenState extends State<AccountScreen> {
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: notSet
-                    ? Icon(Icons.schedule_rounded, color: isDark ? AppColors.yellow : AppColors.deepNavy, size: 24)
+                    ? Icon(
+                        Icons.schedule_rounded,
+                        color: isDark ? AppColors.yellow : AppColors.deepNavy,
+                        size: 24,
+                      )
                     : Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
@@ -1154,7 +1354,9 @@ class _AccountScreenState extends State<AccountScreen> {
                       ),
                     ),
                     Text(
-                      notSet ? "Tap to choose your daily batch" : "Tap to change your batch",
+                      notSet
+                          ? "Tap to choose your daily batch"
+                          : "Tap to change your batch",
                       style: GoogleFonts.poppins(
                         color: textColor.withOpacity(0.58),
                         fontSize: 10.5,
@@ -1165,7 +1367,10 @@ class _AccountScreenState extends State<AccountScreen> {
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   color: accent.withOpacity(0.14),
                   borderRadius: BorderRadius.circular(10),
@@ -1173,7 +1378,9 @@ class _AccountScreenState extends State<AccountScreen> {
                 child: Text(
                   notSet ? "CHOOSE" : "CHANGE",
                   style: GoogleFonts.poppins(
-                    color: notSet ? (isDark ? AppColors.yellow : AppColors.deepNavy) : AppColors.teal,
+                    color: notSet
+                        ? (isDark ? AppColors.yellow : AppColors.deepNavy)
+                        : AppColors.teal,
                     fontSize: 9,
                     fontWeight: FontWeight.w800,
                   ),
@@ -1188,15 +1395,22 @@ class _AccountScreenState extends State<AccountScreen> {
 
   /// One sheet for every stage: stage tabs on top (if more than one), all 7 timings in a
   /// 2-column grid (no scrolling), and the sheet CLOSES as soon as the timing is saved.
-  void _showBatchPicker(BuildContext context, {String? language, String? stage, String? title}) {
+  void _showBatchPicker(
+    BuildContext context, {
+    String? language,
+    String? stage,
+    String? title,
+  }) {
     final all = _enabledStages();
     String? selLanguage = language;
     String? selStage = stage;
 
     String currentFor() {
-      if (selStage == null) return BatchSlots.labelOf(controller.userData['batchTime']);
+      if (selStage == null)
+        return BatchSlots.labelOf(controller.userData['batchTime']);
       for (final st in _enabledStages()) {
-        if (st.language == selLanguage && st.stage == selStage) return st.timing;
+        if (st.language == selLanguage && st.stage == selStage)
+          return st.timing;
       }
       return '';
     }
@@ -1229,10 +1443,13 @@ class _AccountScreenState extends State<AccountScreen> {
             final bool isCurrent = current == slot.label;
             final String? usedBy = taken[slot.label];
             final bool blocked = usedBy != null;
-            final String endText = '${slot.end} ${slot.endPeriod ?? slot.period}';
+            final String endText =
+                '${slot.end} ${slot.endPeriod ?? slot.period}';
             return InkWell(
               borderRadius: BorderRadius.circular(14),
-              onTap: blocked ? null : () => setSheetState(() => tempSelected = slot.label),
+              onTap: blocked
+                  ? null
+                  : () => setSheetState(() => tempSelected = slot.label),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 150),
                 height: 58,
@@ -1241,15 +1458,20 @@ class _AccountScreenState extends State<AccountScreen> {
                   color: selected
                       ? AppColors.teal
                       : blocked
-                          ? (isDark ? AppColors.darkSurface2 : AppColors.surfaceSoft).withOpacity(0.5)
-                          : (isDark ? AppColors.darkSurface2 : AppColors.surfaceSoft),
+                      ? (isDark
+                                ? AppColors.darkSurface2
+                                : AppColors.surfaceSoft)
+                            .withOpacity(0.5)
+                      : (isDark
+                            ? AppColors.darkSurface2
+                            : AppColors.surfaceSoft),
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
                     color: selected
                         ? AppColors.teal
                         : isCurrent
-                            ? AppColors.navy.withOpacity(0.45)
-                            : AppColors.teal.withOpacity(0.14),
+                        ? AppColors.navy.withOpacity(0.45)
+                        : AppColors.teal.withOpacity(0.14),
                     width: selected || isCurrent ? 1.5 : 1,
                   ),
                 ),
@@ -1260,11 +1482,17 @@ class _AccountScreenState extends State<AccountScreen> {
                       height: 26,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: selected ? Colors.white.withOpacity(0.22) : AppColors.navy.withOpacity(0.08),
+                        color: selected
+                            ? Colors.white.withOpacity(0.22)
+                            : AppColors.navy.withOpacity(0.08),
                         shape: BoxShape.circle,
                       ),
                       child: blocked
-                          ? Icon(Icons.lock_rounded, size: 13, color: textColor.withOpacity(0.35))
+                          ? Icon(
+                              Icons.lock_rounded,
+                              size: 13,
+                              color: textColor.withOpacity(0.35),
+                            )
                           : Text(
                               "${slot.number}",
                               style: GoogleFonts.poppins(
@@ -1289,8 +1517,8 @@ class _AccountScreenState extends State<AccountScreen> {
                                 color: selected
                                     ? Colors.white
                                     : blocked
-                                        ? textColor.withOpacity(0.35)
-                                        : textColor,
+                                    ? textColor.withOpacity(0.35)
+                                    : textColor,
                                 fontSize: 14,
                                 fontWeight: FontWeight.w800,
                                 height: 1.15,
@@ -1301,26 +1529,33 @@ class _AccountScreenState extends State<AccountScreen> {
                             blocked
                                 ? "Used by ${(usedBy ?? '').replaceAll('English • ', '').replaceAll('Hindi • ', 'Hindi ')}"
                                 : isCurrent
-                                    ? "Current • till $endText"
-                                    : "till $endText",
+                                ? "Current • till $endText"
+                                : "till $endText",
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.poppins(
                               color: selected
                                   ? Colors.white.withOpacity(0.85)
                                   : blocked
-                                      ? AppColors.error.withOpacity(0.8)
-                                      : isCurrent
-                                          ? (isDark ? AppColors.teal : AppColors.navy)
-                                          : textColor.withOpacity(0.55),
+                                  ? AppColors.error.withOpacity(0.8)
+                                  : isCurrent
+                                  ? (isDark ? AppColors.teal : AppColors.navy)
+                                  : textColor.withOpacity(0.55),
                               fontSize: 9.5,
-                              fontWeight: isCurrent || blocked ? FontWeight.w700 : FontWeight.w500,
+                              fontWeight: isCurrent || blocked
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
                             ),
                           ),
                         ],
                       ),
                     ),
-                    if (selected) const Icon(Icons.check_circle_rounded, color: Colors.white, size: 17),
+                    if (selected)
+                      const Icon(
+                        Icons.check_circle_rounded,
+                        color: Colors.white,
+                        size: 17,
+                      ),
                   ],
                 ),
               ),
@@ -1330,38 +1565,44 @@ class _AccountScreenState extends State<AccountScreen> {
           Widget grid(List<BatchSlot> slots) {
             final rows = <Widget>[];
             for (var i = 0; i < slots.length; i += 2) {
-              rows.add(Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Row(
-                  children: [
-                    Expanded(child: slotTile(slots[i])),
-                    const SizedBox(width: 8),
-                    Expanded(child: i + 1 < slots.length ? slotTile(slots[i + 1]) : const SizedBox.shrink()),
-                  ],
+              rows.add(
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(
+                    children: [
+                      Expanded(child: slotTile(slots[i])),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: i + 1 < slots.length
+                            ? slotTile(slots[i + 1])
+                            : const SizedBox.shrink(),
+                      ),
+                    ],
+                  ),
                 ),
-              ));
+              );
             }
             return Column(children: rows);
           }
 
           Widget periodTitle(String t, IconData icon) => Padding(
-                padding: const EdgeInsets.only(bottom: 6, top: 2),
-                child: Row(
-                  children: [
-                    Icon(icon, size: 13, color: textColor.withOpacity(0.5)),
-                    const SizedBox(width: 5),
-                    Text(
-                      t,
-                      style: GoogleFonts.poppins(
-                        color: textColor.withOpacity(0.60),
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1,
-                      ),
-                    ),
-                  ],
+            padding: const EdgeInsets.only(bottom: 6, top: 2),
+            child: Row(
+              children: [
+                Icon(icon, size: 13, color: textColor.withOpacity(0.5)),
+                const SizedBox(width: 5),
+                Text(
+                  t,
+                  style: GoogleFonts.poppins(
+                    color: textColor.withOpacity(0.60),
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1,
+                  ),
                 ),
-              );
+              ],
+            ),
+          );
 
           final stageTitle = selStage == null
               ? "Change Class Timing"
@@ -1371,7 +1612,9 @@ class _AccountScreenState extends State<AccountScreen> {
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
             decoration: BoxDecoration(
               color: theme.cardColor,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(24),
+              ),
             ),
             child: SafeArea(
               top: false,
@@ -1397,14 +1640,23 @@ class _AccountScreenState extends State<AccountScreen> {
                       children: [
                         Expanded(
                           child: Text(
-                            title != null && all.length <= 1 ? "Timing for $title" : "Class timing",
-                            style: GoogleFonts.poppins(color: textColor, fontSize: 16.5, fontWeight: FontWeight.w800),
+                            title != null && all.length <= 1
+                                ? "Timing for $title"
+                                : "Class timing",
+                            style: GoogleFonts.poppins(
+                              color: textColor,
+                              fontSize: 16.5,
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
                         ),
                         IconButton(
                           visualDensity: VisualDensity.compact,
                           onPressed: () => Navigator.of(sheetContext).pop(),
-                          icon: Icon(Icons.close_rounded, color: textColor.withOpacity(0.6)),
+                          icon: Icon(
+                            Icons.close_rounded,
+                            color: textColor.withOpacity(0.6),
+                          ),
                         ),
                       ],
                     ),
@@ -1415,9 +1667,13 @@ class _AccountScreenState extends State<AccountScreen> {
                         scrollDirection: Axis.horizontal,
                         child: Row(
                           children: all.map((st) {
-                            final active = st.language == selLanguage && st.stage == selStage;
+                            final active =
+                                st.language == selLanguage &&
+                                st.stage == selStage;
                             final n = st.stage.replaceAll('stage', '');
-                            final label = bothLanguages ? "${st.language == 'Hindi' ? 'Hindi' : 'Eng'} S$n" : "Stage $n";
+                            final label = bothLanguages
+                                ? "${st.language == 'Hindi' ? 'Hindi' : 'Eng'} S$n"
+                                : "Stage $n";
                             return Padding(
                               padding: const EdgeInsets.only(right: 6),
                               child: InkWell(
@@ -1429,9 +1685,14 @@ class _AccountScreenState extends State<AccountScreen> {
                                 }),
                                 child: AnimatedContainer(
                                   duration: const Duration(milliseconds: 150),
-                                  padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 13,
+                                    vertical: 7,
+                                  ),
                                   decoration: BoxDecoration(
-                                    color: active ? AppColors.navy : AppColors.navy.withOpacity(0.07),
+                                    color: active
+                                        ? AppColors.navy
+                                        : AppColors.navy.withOpacity(0.07),
                                     borderRadius: BorderRadius.circular(20),
                                   ),
                                   child: Text(
@@ -1454,7 +1715,10 @@ class _AccountScreenState extends State<AccountScreen> {
                       selStage == null
                           ? "Your trainer and attendance will follow the new batch."
                           : "Changing $stageTitle only. 🔒 = used by your other stage.",
-                      style: GoogleFonts.poppins(color: textColor.withOpacity(0.60), fontSize: 10.5),
+                      style: GoogleFonts.poppins(
+                        color: textColor.withOpacity(0.60),
+                        fontSize: 10.5,
+                      ),
                     ),
                     const SizedBox(height: 10),
                     periodTitle("MORNING", Icons.wb_sunny_rounded),
@@ -1464,7 +1728,8 @@ class _AccountScreenState extends State<AccountScreen> {
                     const SizedBox(height: 4),
                     Obx(() {
                       final saving = controller.isSavingBatch.value;
-                      final unchanged = tempSelected.isEmpty || tempSelected == current;
+                      final unchanged =
+                          tempSelected.isEmpty || tempSelected == current;
                       final picked = BatchSlots.find(tempSelected);
                       return SizedBox(
                         width: double.infinity,
@@ -1482,24 +1747,37 @@ class _AccountScreenState extends State<AccountScreen> {
                                     stage: selStage,
                                   );
                                   // ✅ close the sheet itself (Get.back() closed the snackbar instead → sheet stayed open)
-                                  if (ok && route != null && route.isActive) nav.removeRoute(route);
+                                  if (ok && route != null && route.isActive)
+                                    nav.removeRoute(route);
                                 },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppColors.navy,
-                            disabledBackgroundColor: AppColors.navy.withOpacity(0.40),
+                            disabledBackgroundColor: AppColors.navy.withOpacity(
+                              0.40,
+                            ),
                             foregroundColor: Colors.white,
                             elevation: 0,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
                           ),
                           child: saving
                               ? const SizedBox(
                                   width: 20,
                                   height: 20,
-                                  child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white),
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.2,
+                                    color: Colors.white,
+                                  ),
                                 )
                               : Text(
-                                  unchanged ? "Pick a new timing" : "Save • ${picked?.shortLabel ?? ''}",
-                                  style: GoogleFonts.poppins(fontSize: 14, fontWeight: FontWeight.w700),
+                                  unchanged
+                                      ? "Pick a new timing"
+                                      : "Save • ${picked?.shortLabel ?? ''}",
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
                         ),
                       );
@@ -1650,22 +1928,49 @@ class _AccountScreenState extends State<AccountScreen> {
     );
   }
 
-  Widget _sectionLabel(BuildContext context, String title, IconData icon) {
+  Widget _sectionLabel(
+    BuildContext context,
+    String title,
+    IconData icon, {
+    bool logo = false,
+  }) {
     final textColor = Theme.of(context).colorScheme.onSurface;
 
     return Row(
       children: [
-        Container(
-          width: 30,
-          height: 30,
-          decoration: BoxDecoration(
-            color: AppColors.navy.withOpacity(
-              Theme.of(context).brightness == Brightness.dark ? 0.14 : 0.12,
+        if (logo)
+          // 🖼 Let's Speak logo (same as the home screen)
+          Container(
+            width: 30,
+            height: 30,
+            padding: const EdgeInsets.all(1.5),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(9),
+              border: Border.all(color: AppColors.navy.withOpacity(0.14)),
             ),
-            borderRadius: BorderRadius.circular(9),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(7.5),
+              child: Image.asset(
+                "assets/images/let'sspeak new logo with sir photo.png",
+                fit: BoxFit.contain,
+                errorBuilder: (_, __, ___) =>
+                    Icon(icon, color: AppColors.navy, size: 16),
+              ),
+            ),
+          )
+        else
+          Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(
+              color: AppColors.navy.withOpacity(
+                Theme.of(context).brightness == Brightness.dark ? 0.14 : 0.12,
+              ),
+              borderRadius: BorderRadius.circular(9),
+            ),
+            child: Icon(icon, color: AppColors.navy, size: 16),
           ),
-          child: Icon(icon, color: AppColors.navy, size: 16),
-        ),
         const SizedBox(width: 9),
         Text(
           title,
@@ -2076,7 +2381,8 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
   bool deleting = false;
   Map<String, dynamic> fee = {};
 
-  String get _userId => (auth.userData['id'] ?? auth.userData['_id'] ?? '').toString();
+  String get _userId =>
+      (auth.userData['id'] ?? auth.userData['_id'] ?? '').toString();
 
   Map<String, String> get _authHeaders {
     final token = (auth.box.read('token') ?? '').toString();
@@ -2085,10 +2391,28 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
 
   String get _status => (fee['feePaymentStatus'] ?? 'not_submitted').toString();
   String get _screenshot => (fee['feePaymentScreenshot'] ?? '').toString();
-  bool get _isVerified => _status == 'verified' || (fee['feeStatus'] ?? '') == 'paid';
+  bool get _isVerified =>
+      _status == 'verified' || (fee['feeStatus'] ?? '') == 'paid';
   bool get _isPending => _status == 'pending_verification';
   bool get _isRejected => _status == 'rejected';
   bool get _hasScreenshot => _screenshot.isNotEmpty;
+
+  // 💰 part payment (e.g. ₹1,500 of ₹2,700 received → ₹1,200 left)
+  bool get _isPartial => _status == 'partial';
+  int _int(dynamic v) => num.tryParse('${v ?? 0}')?.round() ?? 0;
+  int get _paid => _int(fee['feeAmountPaid']);
+  int get _due => _int(fee['feeAmountDue']);
+  int get _balance => _int(fee['feeBalance']);
+
+  /// student has English AND Hindi → can send ONE screenshot for both
+  bool get _hasBothCourses {
+    bool anyOn(dynamic m) => m is Map && m.values.any((v) => v == true);
+    return anyOn(auth.userData['englishAccess']) &&
+        anyOn(auth.userData['hindiAccess']);
+  }
+
+  String _courseText(String lang) =>
+      lang == 'Both' ? 'English + Hindi' : (lang.isEmpty ? '' : '$lang course');
 
   Worker? _profileWorker;
   Timer? _poll;
@@ -2119,7 +2443,8 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
   String _serverMessage(http.Response res, String fallback) {
     try {
       final body = jsonDecode(res.body);
-      if (body is Map && body['message'] != null) return body['message'].toString();
+      if (body is Map && body['message'] != null)
+        return body['message'].toString();
     } catch (_) {}
     return '$fallback (${res.statusCode})';
   }
@@ -2181,7 +2506,10 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
       );
       return;
     }
-    final XFile? image = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 75);
+    final XFile? image = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 75,
+    );
     if (image == null || !mounted) return;
     final language = await _askLanguage(image);
     if (language == null || !mounted) return;
@@ -2198,16 +2526,24 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
       request.headers.addAll(_authHeaders);
       request.fields['userId'] = _userId;
       request.fields['language'] = language;
-      request.files.add(await http.MultipartFile.fromPath('screenshot', image.path, filename: image.name));
+      request.files.add(
+        await http.MultipartFile.fromPath(
+          'screenshot',
+          image.path,
+          filename: image.name,
+        ),
+      );
 
       final response = await http.Response.fromStream(await request.send());
       if (!mounted) return;
 
       if (response.statusCode == 200) {
-        setState(() => fee = Map<String, dynamic>.from(jsonDecode(response.body)));
+        setState(
+          () => fee = Map<String, dynamic>.from(jsonDecode(response.body)),
+        );
         Get.snackbar(
           "Uploaded ✅",
-          "$language course fee screenshot sent. The manager will verify it shortly.",
+          "${_courseText(language)} fee screenshot sent. The manager will verify it shortly.",
           backgroundColor: AppColors.success,
           colorText: Colors.white,
           snackPosition: SnackPosition.TOP,
@@ -2243,7 +2579,10 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
     final ok = await Get.dialog<bool>(
       AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text('Delete screenshot?', style: GoogleFonts.poppins(fontWeight: FontWeight.w800, fontSize: 17)),
+        title: Text(
+          'Delete screenshot?',
+          style: GoogleFonts.poppins(fontWeight: FontWeight.w800, fontSize: 17),
+        ),
         content: Text(
           'Delete this screenshot if it is wrong. You can upload the correct one after.',
           style: GoogleFonts.poppins(fontSize: 12.5, height: 1.45),
@@ -2251,11 +2590,20 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
         actions: [
           TextButton(
             onPressed: () => Get.back(result: false),
-            child: Text('Cancel', style: GoogleFonts.poppins(fontWeight: FontWeight.w600)),
+            child: Text(
+              'Cancel',
+              style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
+            ),
           ),
           TextButton(
             onPressed: () => Get.back(result: true),
-            child: Text('Delete', style: GoogleFonts.poppins(color: AppColors.error, fontWeight: FontWeight.w800)),
+            child: Text(
+              'Delete',
+              style: GoogleFonts.poppins(
+                color: AppColors.error,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
           ),
         ],
       ),
@@ -2290,7 +2638,12 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
         );
       }
     } catch (_) {
-      Get.snackbar("Connection error", "Try again.", backgroundColor: AppColors.error, colorText: Colors.white);
+      Get.snackbar(
+        "Connection error",
+        "Try again.",
+        backgroundColor: AppColors.error,
+        colorText: Colors.white,
+      );
     } finally {
       if (mounted) setState(() => deleting = false);
     }
@@ -2317,14 +2670,21 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
                 onTap: () => setSheet(() => picked = lang),
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 150),
-                  padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 14,
+                    horizontal: 10,
+                  ),
                   decoration: BoxDecoration(
                     color: selected
                         ? AppColors.teal.withOpacity(0.12)
-                        : (isDark ? AppColors.darkSurface2 : AppColors.surfaceSoft),
+                        : (isDark
+                              ? AppColors.darkSurface2
+                              : AppColors.surfaceSoft),
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
-                      color: selected ? AppColors.teal : AppColors.teal.withOpacity(0.15),
+                      color: selected
+                          ? AppColors.teal
+                          : AppColors.teal.withOpacity(0.15),
                       width: selected ? 1.8 : 1,
                     ),
                   ),
@@ -2332,14 +2692,29 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
                     children: [
                       Text(emoji, style: const TextStyle(fontSize: 26)),
                       const SizedBox(height: 4),
-                      Text(lang,
-                          style: GoogleFonts.poppins(color: textColor, fontSize: 14, fontWeight: FontWeight.w800)),
-                      Text(sub,
-                          style: GoogleFonts.poppins(color: textColor.withOpacity(0.55), fontSize: 9.5)),
+                      Text(
+                        lang,
+                        style: GoogleFonts.poppins(
+                          color: textColor,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      Text(
+                        sub,
+                        style: GoogleFonts.poppins(
+                          color: textColor.withOpacity(0.55),
+                          fontSize: 9.5,
+                        ),
+                      ),
                       const SizedBox(height: 6),
                       Icon(
-                        selected ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
-                        color: selected ? AppColors.teal : textColor.withOpacity(0.3),
+                        selected
+                            ? Icons.check_circle_rounded
+                            : Icons.radio_button_unchecked_rounded,
+                        color: selected
+                            ? AppColors.teal
+                            : textColor.withOpacity(0.3),
                         size: 20,
                       ),
                     ],
@@ -2350,11 +2725,15 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
           }
 
           return Container(
-            constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.9),
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(context).size.height * 0.9,
+            ),
             padding: const EdgeInsets.fromLTRB(18, 12, 18, 16),
             decoration: BoxDecoration(
               color: theme.cardColor,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(24),
+              ),
             ),
             child: SafeArea(
               top: false,
@@ -2374,16 +2753,34 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
                       ),
                     ),
                     const SizedBox(height: 14),
-                    Text('Which course is this fee for?',
-                        style: GoogleFonts.poppins(color: textColor, fontSize: 17, fontWeight: FontWeight.w800)),
-                    Text('Choose the course you paid for, then upload.',
-                        style: GoogleFonts.poppins(color: textColor.withOpacity(0.6), fontSize: 11.5)),
+                    Text(
+                      'Which course is this fee for?',
+                      style: GoogleFonts.poppins(
+                        color: textColor,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      _hasBothCourses
+                          ? 'Paid for both courses together? Choose "Both".'
+                          : 'Choose the course you paid for, then upload.',
+                      style: GoogleFonts.poppins(
+                        color: textColor.withOpacity(0.6),
+                        fontSize: 11.5,
+                      ),
+                    ),
                     const SizedBox(height: 14),
                     Row(
                       children: [
                         option('English', '🇬🇧', 'Spoken English'),
-                        const SizedBox(width: 10),
+                        const SizedBox(width: 8),
                         option('Hindi', '🇮🇳', 'Spoken Hindi'),
+                        // 🇬🇧+🇮🇳 one payment for both courses
+                        if (_hasBothCourses) ...[
+                          const SizedBox(width: 8),
+                          option('Both', '🇬🇧🇮🇳', 'One payment'),
+                        ],
                       ],
                     ),
                     const SizedBox(height: 14),
@@ -2391,19 +2788,34 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
                       children: [
                         ClipRRect(
                           borderRadius: BorderRadius.circular(12),
-                          child: Image.file(File(image.path), width: 64, height: 86, fit: BoxFit.cover),
+                          child: Image.file(
+                            File(image.path),
+                            width: 64,
+                            height: 86,
+                            fit: BoxFit.cover,
+                          ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('Your screenshot',
-                                  style: GoogleFonts.poppins(
-                                      color: textColor, fontSize: 12.5, fontWeight: FontWeight.w700)),
-                              Text('Make sure the amount, date and UPI ID are clearly visible.',
-                                  style: GoogleFonts.poppins(
-                                      color: textColor.withOpacity(0.6), fontSize: 10.5, height: 1.35)),
+                              Text(
+                                'Your screenshot',
+                                style: GoogleFonts.poppins(
+                                  color: textColor,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              Text(
+                                'Make sure the amount, date and UPI ID are clearly visible.',
+                                style: GoogleFonts.poppins(
+                                  color: textColor.withOpacity(0.6),
+                                  fontSize: 10.5,
+                                  height: 1.35,
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -2417,31 +2829,55 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
                             onPressed: () => Get.back(),
                             style: OutlinedButton.styleFrom(
                               minimumSize: const Size(0, 48),
-                              side: BorderSide(color: textColor.withOpacity(0.2)),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                              side: BorderSide(
+                                color: textColor.withOpacity(0.2),
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
                             ),
-                            child: Text('Cancel',
-                                style: GoogleFonts.poppins(color: textColor, fontWeight: FontWeight.w700)),
+                            child: Text(
+                              'Cancel',
+                              style: GoogleFonts.poppins(
+                                color: textColor,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
                           ),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
                           flex: 2,
                           child: ElevatedButton.icon(
-                            onPressed: picked == null ? null : () => Get.back(result: picked),
-                            icon: const Icon(Icons.cloud_upload_rounded, size: 18),
+                            onPressed: picked == null
+                                ? null
+                                : () => Get.back(result: picked),
+                            icon: const Icon(
+                              Icons.cloud_upload_rounded,
+                              size: 18,
+                            ),
                             label: Text(
-                              picked == null ? 'Choose a course' : 'Upload for $picked',
-                              style: GoogleFonts.poppins(fontWeight: FontWeight.w800, fontSize: 13),
+                              picked == null
+                                  ? 'Choose a course'
+                                  : picked == 'Both'
+                                  ? 'Upload for both'
+                                  : 'Upload for $picked',
+                              style: GoogleFonts.poppins(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 13,
+                              ),
                             ),
                             style: ElevatedButton.styleFrom(
                               minimumSize: const Size(0, 48),
                               backgroundColor: AppColors.teal,
                               foregroundColor: Colors.white,
-                              disabledBackgroundColor: AppColors.teal.withOpacity(0.35),
+                              disabledBackgroundColor: AppColors.teal
+                                  .withOpacity(0.35),
                               disabledForegroundColor: Colors.white,
                               elevation: 0,
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
                             ),
                           ),
                         ),
@@ -2463,7 +2899,11 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
     Get.to(
       () => Scaffold(
         backgroundColor: Colors.black,
-        appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white, elevation: 0),
+        appBar: AppBar(
+          backgroundColor: Colors.black,
+          foregroundColor: Colors.white,
+          elevation: 0,
+        ),
         body: Center(
           child: InteractiveViewer(
             maxScale: 4,
@@ -2496,7 +2936,11 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
         ),
         title: Text(
           widget.isOnline ? "Online Tuition Fees" : "Offline Center Fees",
-          style: GoogleFonts.poppins(color: textColor, fontWeight: FontWeight.w800, fontSize: 17),
+          style: GoogleFonts.poppins(
+            color: textColor,
+            fontWeight: FontWeight.w800,
+            fontSize: 17,
+          ),
         ),
       ),
       body: Container(
@@ -2506,7 +2950,9 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
             end: Alignment.bottomCenter,
             colors: [
               theme.scaffoldBackgroundColor,
-              isDark ? AppColors.darkSurface : AppColors.periwinkle.withOpacity(0.10),
+              isDark
+                  ? AppColors.darkSurface
+                  : AppColors.periwinkle.withOpacity(0.10),
             ],
           ),
         ),
@@ -2519,7 +2965,9 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
                   color: AppColors.teal,
                   onRefresh: _loadStatus,
                   child: SingleChildScrollView(
-                    physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+                    physics: const AlwaysScrollableScrollPhysics(
+                      parent: BouncingScrollPhysics(),
+                    ),
                     padding: const EdgeInsets.fromLTRB(14, 5, 14, 10),
                     child: Column(
                       children: [
@@ -2528,13 +2976,19 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
                         if (loadingStatus)
                           const Padding(
                             padding: EdgeInsets.symmetric(vertical: 10),
-                            child: LinearProgressIndicator(minHeight: 2, color: AppColors.teal),
+                            child: LinearProgressIndicator(
+                              minHeight: 2,
+                              color: AppColors.teal,
+                            ),
                           )
-                        else if (_hasScreenshot || _isVerified) ...[
+                        else if (_hasScreenshot ||
+                            _isVerified ||
+                            _isPartial) ...[
                           _statusCard(context),
                           const SizedBox(height: 11),
                         ],
-                        if (!_isVerified) _qrCard(context, isDark, textColor, secondary),
+                        if (!_isVerified)
+                          _qrCard(context, isDark, textColor, secondary),
                       ],
                     ),
                   ),
@@ -2549,38 +3003,66 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
                         width: double.infinity,
                         height: 48,
                         child: ElevatedButton.icon(
-                          onPressed: (uploading || deleting) ? null : _startUpload,
+                          onPressed: (uploading || deleting)
+                              ? null
+                              : _startUpload,
                           icon: uploading
                               ? const SizedBox(
                                   width: 18,
                                   height: 18,
-                                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                              : Icon(_hasScreenshot ? Icons.sync_rounded : Icons.cloud_upload_rounded, size: 18),
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : Icon(
+                                  _hasScreenshot
+                                      ? Icons.sync_rounded
+                                      : Icons.cloud_upload_rounded,
+                                  size: 18,
+                                ),
                           label: Text(
                             uploading
                                 ? "Uploading…"
-                                : (_hasScreenshot ? "Upload a New Screenshot" : "Upload Payment Screenshot"),
-                            style: GoogleFonts.poppins(fontSize: 13, fontWeight: FontWeight.w800),
+                                : _isPartial
+                                ? "Upload Screenshot • ₹$_balance Left"
+                                : (_hasScreenshot
+                                      ? "Upload a New Screenshot"
+                                      : "Upload Payment Screenshot"),
+                            style: GoogleFonts.poppins(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppColors.teal,
                             foregroundColor: Colors.white,
-                            disabledBackgroundColor: AppColors.teal.withOpacity(0.5),
+                            disabledBackgroundColor: AppColors.teal.withOpacity(
+                              0.5,
+                            ),
                             disabledForegroundColor: Colors.white,
                             elevation: 0,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(15),
+                            ),
                           ),
                         ),
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        _hasScreenshot
+                        _isPartial
+                            ? "Pay the ₹$_balance left, then upload that screenshot."
+                            : _hasScreenshot
                             ? "A new upload replaces your current screenshot."
-                            : "You'll choose English or Hindi course after picking the screenshot.",
+                            : "You'll choose the course after picking the screenshot.",
                         textAlign: TextAlign.center,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.poppins(color: secondary, fontSize: 9.5, fontWeight: FontWeight.w500),
+                        style: GoogleFonts.poppins(
+                          color: secondary,
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                     ],
                   ),
@@ -2597,10 +3079,16 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(colors: [AppColors.deepNavy, AppColors.navy]),
+        gradient: const LinearGradient(
+          colors: [AppColors.deepNavy, AppColors.navy],
+        ),
         borderRadius: BorderRadius.circular(21),
         boxShadow: [
-          BoxShadow(color: AppColors.navy.withOpacity(0.20), blurRadius: 15, offset: const Offset(0, 6)),
+          BoxShadow(
+            color: AppColors.navy.withOpacity(0.20),
+            blurRadius: 15,
+            offset: const Offset(0, 6),
+          ),
         ],
       ),
       child: Row(
@@ -2613,17 +3101,34 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
               borderRadius: BorderRadius.circular(13),
               border: Border.all(color: Colors.white.withOpacity(0.18)),
             ),
-            child: const Icon(Icons.qr_code_2_rounded, color: AppColors.yellow, size: 25),
+            child: const Icon(
+              Icons.qr_code_2_rounded,
+              color: AppColors.yellow,
+              size: 25,
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text("Official Payment",
-                    style: GoogleFonts.poppins(color: Colors.white, fontSize: 15.5, fontWeight: FontWeight.w800)),
-                Text(widget.isOnline ? "Online UPI payment" : "Offline centre payment",
-                    style: GoogleFonts.poppins(color: Colors.white.withOpacity(0.72), fontSize: 10.5)),
+                Text(
+                  "Official Payment",
+                  style: GoogleFonts.poppins(
+                    color: Colors.white,
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                Text(
+                  widget.isOnline
+                      ? "Online UPI payment"
+                      : "Offline centre payment",
+                  style: GoogleFonts.poppins(
+                    color: Colors.white.withOpacity(0.72),
+                    fontSize: 10.5,
+                  ),
+                ),
               ],
             ),
           ),
@@ -2638,20 +3143,32 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
     final isDark = theme.brightness == Brightness.dark;
     final textColor = theme.colorScheme.onSurface;
 
-    final Color color = _isVerified ? AppColors.success : (_isRejected ? AppColors.error : AppColors.warning);
+    final Color color = _isVerified
+        ? AppColors.success
+        : _isPartial
+        ? AppColors.blue
+        : (_isRejected ? AppColors.error : AppColors.warning);
     final String label = _isVerified
         ? "Verified ✅"
+        : _isPartial
+        ? "Part paid 💰"
         : _isRejected
-            ? "Rejected"
-            : "Waiting for verification";
+        ? "Rejected"
+        : "Waiting for verification";
     final String note = _isVerified
         ? "Your fee for this month is verified. Thank you!"
+        : _isPartial
+        ? "₹$_paid received of ₹$_due. ₹$_balance is left — pay it and upload that screenshot."
         : _isRejected
-            ? "The manager rejected this screenshot. Delete it and upload the correct one."
-            : "The manager will check it soon. Wrong screenshot? Delete it and upload again.";
+        ? "The manager rejected this screenshot. Delete it and upload the correct one."
+        : "The manager will check it soon. Wrong screenshot? Delete it and upload again.";
     final lang = (fee['feeLanguage'] ?? '').toString();
-    final submitted = DateTime.tryParse((fee['feeSubmittedAt'] ?? '').toString())?.toLocal();
-    final canDelete = fee['canDelete'] == true || ((_isPending || _isRejected) && _hasScreenshot);
+    final submitted = DateTime.tryParse(
+      (fee['feeSubmittedAt'] ?? '').toString(),
+    )?.toLocal();
+    final canDelete =
+        fee['canDelete'] == true ||
+        ((_isPending || _isRejected) && _hasScreenshot);
 
     return Container(
       width: double.infinity,
@@ -2679,8 +3196,10 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
                         ? Image.network(
                             _screenshot,
                             fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) =>
-                                Icon(Icons.broken_image_outlined, color: textColor.withOpacity(0.4)),
+                            errorBuilder: (_, __, ___) => Icon(
+                              Icons.broken_image_outlined,
+                              color: textColor.withOpacity(0.4),
+                            ),
                           )
                         : Icon(Icons.verified_rounded, color: color, size: 30),
                   ),
@@ -2691,21 +3210,40 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text("Your payment screenshot",
-                        style: GoogleFonts.poppins(color: textColor, fontSize: 13, fontWeight: FontWeight.w800)),
+                    Text(
+                      "Your payment screenshot",
+                      style: GoogleFonts.poppins(
+                        color: textColor,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
                     const SizedBox(height: 5),
                     Wrap(
                       spacing: 6,
                       runSpacing: 5,
                       children: [
                         _chip(label, color),
-                        if (lang.isNotEmpty) _chip(lang == 'Hindi' ? '🇮🇳 Hindi course' : '🇬🇧 English course', AppColors.navy),
+                        if (lang.isNotEmpty)
+                          _chip(
+                            lang == 'Both'
+                                ? '🇬🇧🇮🇳 English + Hindi'
+                                : lang == 'Hindi'
+                                ? '🇮🇳 Hindi course'
+                                : '🇬🇧 English course',
+                            AppColors.navy,
+                          ),
                       ],
                     ),
                     if (submitted != null) ...[
                       const SizedBox(height: 5),
-                      Text("Uploaded ${DateFormat('d MMM, h:mm a').format(submitted)}",
-                          style: GoogleFonts.poppins(color: textColor.withOpacity(0.55), fontSize: 10)),
+                      Text(
+                        "Uploaded ${DateFormat('d MMM, h:mm a').format(submitted)}",
+                        style: GoogleFonts.poppins(
+                          color: textColor.withOpacity(0.55),
+                          fontSize: 10,
+                        ),
+                      ),
                     ],
                   ],
                 ),
@@ -2713,7 +3251,49 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
             ],
           ),
           const SizedBox(height: 10),
-          Text(note, style: GoogleFonts.poppins(color: textColor.withOpacity(0.7), fontSize: 11, height: 1.4)),
+          Text(
+            note,
+            style: GoogleFonts.poppins(
+              color: textColor.withOpacity(0.7),
+              fontSize: 11,
+              height: 1.4,
+            ),
+          ),
+          // 💰 how much is paid / left this month
+          if (_due > 0 && _paid > 0 && !_isVerified) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Text(
+                  "Paid ₹$_paid",
+                  style: GoogleFonts.poppins(
+                    color: AppColors.success,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const Spacer(),
+                Text(
+                  "Left ₹$_balance of ₹$_due",
+                  style: GoogleFonts.poppins(
+                    color: isDark ? AppColors.yellow : AppColors.deepNavy,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 5),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: LinearProgressIndicator(
+                value: (_paid / _due).clamp(0.0, 1.0),
+                minHeight: 7,
+                backgroundColor: AppColors.yellow.withOpacity(0.25),
+                valueColor: const AlwaysStoppedAnimation(AppColors.success),
+              ),
+            ),
+          ],
           if (canDelete) ...[
             const SizedBox(height: 10),
             Row(
@@ -2723,14 +3303,28 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
                     onPressed: (deleting || uploading) ? null : _delete,
                     icon: deleting
                         ? const SizedBox(
-                            width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.error))
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: AppColors.error,
+                            ),
+                          )
                         : const Icon(Icons.delete_outline_rounded, size: 17),
-                    label: Text("Delete", style: GoogleFonts.poppins(fontWeight: FontWeight.w700, fontSize: 12)),
+                    label: Text(
+                      "Delete",
+                      style: GoogleFonts.poppins(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12,
+                      ),
+                    ),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: AppColors.error,
                       minimumSize: const Size(0, 42),
                       side: BorderSide(color: AppColors.error.withOpacity(0.4)),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
                   ),
                 ),
@@ -2739,12 +3333,20 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
                   child: OutlinedButton.icon(
                     onPressed: _openScreenshot,
                     icon: const Icon(Icons.zoom_in_rounded, size: 17),
-                    label: Text("View", style: GoogleFonts.poppins(fontWeight: FontWeight.w700, fontSize: 12)),
+                    label: Text(
+                      "View",
+                      style: GoogleFonts.poppins(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12,
+                      ),
+                    ),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: AppColors.navy,
                       minimumSize: const Size(0, 42),
                       side: BorderSide(color: AppColors.navy.withOpacity(0.3)),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
                   ),
                 ),
@@ -2757,12 +3359,27 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
   }
 
   Widget _chip(String text, Color color) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        decoration: BoxDecoration(color: color.withOpacity(0.12), borderRadius: BorderRadius.circular(8)),
-        child: Text(text, style: GoogleFonts.poppins(color: color, fontSize: 9.5, fontWeight: FontWeight.w800)),
-      );
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+    decoration: BoxDecoration(
+      color: color.withOpacity(0.12),
+      borderRadius: BorderRadius.circular(8),
+    ),
+    child: Text(
+      text,
+      style: GoogleFonts.poppins(
+        color: color,
+        fontSize: 9.5,
+        fontWeight: FontWeight.w800,
+      ),
+    ),
+  );
 
-  Widget _qrCard(BuildContext context, bool isDark, Color textColor, Color secondary) {
+  Widget _qrCard(
+    BuildContext context,
+    bool isDark,
+    Color textColor,
+    Color secondary,
+  ) {
     final width = MediaQuery.of(context).size.width;
     final qrSize = (width - 120).clamp(190.0, 260.0).toDouble();
 
@@ -2783,12 +3400,23 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
       ),
       child: Column(
         children: [
-          Text("Scan & Pay", style: GoogleFonts.poppins(color: textColor, fontSize: 16, fontWeight: FontWeight.w800)),
+          Text(
+            "Scan & Pay",
+            style: GoogleFonts.poppins(
+              color: textColor,
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
           const SizedBox(height: 2),
           Text(
             "PhonePe • Google Pay • Paytm • BHIM UPI",
             textAlign: TextAlign.center,
-            style: GoogleFonts.poppins(color: secondary, fontSize: 9.5, fontWeight: FontWeight.w500),
+            style: GoogleFonts.poppins(
+              color: secondary,
+              fontSize: 9.5,
+              fontWeight: FontWeight.w500,
+            ),
           ),
           const SizedBox(height: 10),
           Container(
@@ -2807,21 +3435,45 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Icon(Icons.qr_code_2_rounded, size: 75, color: AppColors.navy),
-                    Text("UPI Payment QR",
-                        style: GoogleFonts.poppins(color: AppColors.navy, fontSize: 11, fontWeight: FontWeight.w800)),
+                    const Icon(
+                      Icons.qr_code_2_rounded,
+                      size: 75,
+                      color: AppColors.navy,
+                    ),
+                    Text(
+                      "UPI Payment QR",
+                      style: GoogleFonts.poppins(
+                        color: AppColors.navy,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
                   ],
                 ),
               ),
             ),
           ),
           const SizedBox(height: 10),
-          _paymentStep(context, number: "1", title: "Scan the QR", subtitle: "Complete your course fee payment."),
+          _paymentStep(
+            context,
+            number: "1",
+            title: "Scan the QR",
+            subtitle: "Complete your course fee payment.",
+          ),
           const SizedBox(height: 5),
-          _paymentStep(context, number: "2", title: "Save the receipt", subtitle: "Take a screenshot after payment."),
+          _paymentStep(
+            context,
+            number: "2",
+            title: "Save the receipt",
+            subtitle: "Take a screenshot after payment.",
+          ),
           const SizedBox(height: 5),
-          _paymentStep(context,
-              number: "3", title: "Upload & choose course", subtitle: "Pick the screenshot, then English or Hindi."),
+          _paymentStep(
+            context,
+            number: "3",
+            title: "Upload & choose course",
+            subtitle: "Pick the screenshot, then English or Hindi.",
+          ),
         ],
       ),
     );
@@ -2847,18 +3499,36 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
             shape: BoxShape.circle,
             border: Border.all(color: AppColors.teal.withOpacity(0.25)),
           ),
-          child: Text(number,
-              style: GoogleFonts.poppins(color: AppColors.teal, fontSize: 11, fontWeight: FontWeight.w800)),
+          child: Text(
+            number,
+            style: GoogleFonts.poppins(
+              color: AppColors.teal,
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
         ),
         const SizedBox(width: 10),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: GoogleFonts.poppins(color: textColor, fontSize: 11.5, fontWeight: FontWeight.w700)),
-              Text(subtitle,
-                  style: GoogleFonts.poppins(
-                      color: textColor.withOpacity(0.56), fontSize: 10, fontWeight: FontWeight.w500)),
+              Text(
+                title,
+                style: GoogleFonts.poppins(
+                  color: textColor,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              Text(
+                subtitle,
+                style: GoogleFonts.poppins(
+                  color: textColor.withOpacity(0.56),
+                  fontSize: 10,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
             ],
           ),
         ),
@@ -2866,7 +3536,6 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
     );
   }
 }
-
 
 // =====================================================================
 // ⏰ MY CLASS TIMINGS — full page (opened from the profile row)
@@ -2894,8 +3563,14 @@ class _MyTimingsPage extends StatelessWidget {
           icon: Icon(Icons.arrow_back_rounded, color: textColor),
           onPressed: () => Get.back(),
         ),
-        title: Text('My class timings',
-            style: GoogleFonts.poppins(color: textColor, fontSize: 17, fontWeight: FontWeight.w700)),
+        title: Text(
+          'My class timings',
+          style: GoogleFonts.poppins(
+            color: textColor,
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
       ),
       body: Obx(() {
         controller.userData.length; // rebuild right after a timing is saved
@@ -2918,9 +3593,14 @@ class _MyTimingsPage extends StatelessWidget {
           return Center(
             child: Padding(
               padding: const EdgeInsets.all(30),
-              child: Text('No classes enabled yet.\nThe institute will add your stages.',
-                  textAlign: TextAlign.center,
-                  style: GoogleFonts.poppins(color: textColor.withOpacity(0.6), fontSize: 13)),
+              child: Text(
+                'No classes enabled yet.\nThe institute will add your stages.',
+                textAlign: TextAlign.center,
+                style: GoogleFonts.poppins(
+                  color: textColor.withOpacity(0.6),
+                  fontSize: 13,
+                ),
+              ),
             ),
           );
         }
@@ -2928,17 +3608,28 @@ class _MyTimingsPage extends StatelessWidget {
         Widget card(_StageTiming st) {
           final slot = BatchSlots.find(st.timing);
           final notSet = slot == null;
-          final live = !notSet && now.weekday != DateTime.sunday && mins >= slot!.startMinutes && mins <= slot!.startMinutes + 90;
+          final live =
+              !notSet &&
+              now.weekday != DateTime.sunday &&
+              mins >= slot!.startMinutes &&
+              mins <= slot!.startMinutes + 90;
           final morning = !notSet && slot!.period == 'AM';
           final accent = notSet ? AppColors.yellow : AppColors.teal;
-          final endText = notSet ? '' : '${slot!.end} ${slot!.endPeriod ?? slot!.period}';
+          final endText = notSet
+              ? ''
+              : '${slot!.end} ${slot!.endPeriod ?? slot!.period}';
           return Container(
             margin: const EdgeInsets.only(bottom: 10),
             padding: const EdgeInsets.fromLTRB(12, 12, 10, 12),
             decoration: BoxDecoration(
               color: isDark ? theme.cardColor : Colors.white,
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: live ? AppColors.teal : accent.withOpacity(notSet ? 0.7 : 0.25), width: live ? 1.6 : 1),
+              border: Border.all(
+                color: live
+                    ? AppColors.teal
+                    : accent.withOpacity(notSet ? 0.7 : 0.25),
+                width: live ? 1.6 : 1,
+              ),
             ),
             child: Row(
               children: [
@@ -2946,15 +3637,31 @@ class _MyTimingsPage extends StatelessWidget {
                   width: 50,
                   height: 50,
                   alignment: Alignment.center,
-                  decoration: BoxDecoration(color: accent.withOpacity(0.14), borderRadius: BorderRadius.circular(15)),
+                  decoration: BoxDecoration(
+                    color: accent.withOpacity(0.14),
+                    borderRadius: BorderRadius.circular(15),
+                  ),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text('STAGE',
-                          style: GoogleFonts.poppins(
-                              color: textColor.withOpacity(0.55), fontSize: 7, fontWeight: FontWeight.w800, letterSpacing: .5)),
-                      Text(st.stage.replaceAll('stage', ''),
-                          style: GoogleFonts.poppins(color: textColor, fontSize: 18, fontWeight: FontWeight.w800, height: 1.05)),
+                      Text(
+                        'STAGE',
+                        style: GoogleFonts.poppins(
+                          color: textColor.withOpacity(0.55),
+                          fontSize: 7,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: .5,
+                        ),
+                      ),
+                      Text(
+                        st.stage.replaceAll('stage', ''),
+                        style: GoogleFonts.poppins(
+                          color: textColor,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          height: 1.05,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -2963,26 +3670,64 @@ class _MyTimingsPage extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(notSet ? 'Timing not set' : '${slot!.start} ${slot!.period}',
-                          style: GoogleFonts.poppins(color: textColor, fontSize: 17, fontWeight: FontWeight.w800, height: 1.15)),
+                      Text(
+                        notSet
+                            ? 'Timing not set'
+                            : '${slot!.start} ${slot!.period}',
+                        style: GoogleFonts.poppins(
+                          color: textColor,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                          height: 1.15,
+                        ),
+                      ),
                       Row(
                         children: [
                           if (!notSet) ...[
-                            Icon(morning ? Icons.wb_sunny_rounded : Icons.nights_stay_rounded,
-                                size: 13, color: morning ? const Color(0xFFE0A21B) : AppColors.teal),
+                            Icon(
+                              morning
+                                  ? Icons.wb_sunny_rounded
+                                  : Icons.nights_stay_rounded,
+                              size: 13,
+                              color: morning
+                                  ? const Color(0xFFE0A21B)
+                                  : AppColors.teal,
+                            ),
                             const SizedBox(width: 4),
-                            Text('till $endText',
-                                style: GoogleFonts.poppins(color: textColor.withOpacity(0.6), fontSize: 11)),
+                            Text(
+                              'till $endText',
+                              style: GoogleFonts.poppins(
+                                color: textColor.withOpacity(0.6),
+                                fontSize: 11,
+                              ),
+                            ),
                           ] else
-                            Text('Choose a batch for this stage',
-                                style: GoogleFonts.poppins(color: textColor.withOpacity(0.6), fontSize: 11)),
+                            Text(
+                              'Choose a batch for this stage',
+                              style: GoogleFonts.poppins(
+                                color: textColor.withOpacity(0.6),
+                                fontSize: 11,
+                              ),
+                            ),
                           if (live) ...[
                             const SizedBox(width: 8),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
-                              decoration: BoxDecoration(color: AppColors.teal, borderRadius: BorderRadius.circular(8)),
-                              child: Text('NOW',
-                                  style: GoogleFonts.poppins(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800)),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 1,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.teal,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                'NOW',
+                                style: GoogleFonts.poppins(
+                                  color: Colors.white,
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
                             ),
                           ],
                         ],
@@ -2993,14 +3738,23 @@ class _MyTimingsPage extends StatelessWidget {
                 OutlinedButton(
                   onPressed: () => onChange(context, st),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: notSet ? (isDark ? AppColors.yellow : AppColors.deepNavy) : AppColors.teal,
+                    foregroundColor: notSet
+                        ? (isDark ? AppColors.yellow : AppColors.deepNavy)
+                        : AppColors.teal,
                     side: BorderSide(color: accent.withOpacity(0.6)),
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     minimumSize: const Size(0, 36),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
-                  child: Text(notSet ? 'Choose' : 'Change',
-                      style: GoogleFonts.poppins(fontSize: 12, fontWeight: FontWeight.w700)),
+                  child: Text(
+                    notSet ? 'Choose' : 'Change',
+                    style: GoogleFonts.poppins(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -3019,12 +3773,20 @@ class _MyTimingsPage extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.info_outline_rounded, color: AppColors.teal, size: 18),
+                  const Icon(
+                    Icons.info_outline_rounded,
+                    color: AppColors.teal,
+                    size: 18,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       'Every class is 90 minutes. Tap Change to move a stage to another batch — two stages can\'t be at the same time.',
-                      style: GoogleFonts.poppins(color: textColor.withOpacity(0.75), fontSize: 11, height: 1.4),
+                      style: GoogleFonts.poppins(
+                        color: textColor.withOpacity(0.75),
+                        fontSize: 11,
+                        height: 1.4,
+                      ),
                     ),
                   ),
                 ],
@@ -3036,13 +3798,27 @@ class _MyTimingsPage extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(2, 18, 2, 10),
                   child: Row(
                     children: [
-                      Text(lang == 'English' ? '🇬🇧' : '🇮🇳', style: const TextStyle(fontSize: 15)),
+                      Text(
+                        lang == 'English' ? '🇬🇧' : '🇮🇳',
+                        style: const TextStyle(fontSize: 15),
+                      ),
                       const SizedBox(width: 6),
-                      Text('$lang course',
-                          style: GoogleFonts.poppins(color: textColor, fontSize: 14.5, fontWeight: FontWeight.w800)),
+                      Text(
+                        '$lang course',
+                        style: GoogleFonts.poppins(
+                          color: textColor,
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
                       const SizedBox(width: 8),
-                      Text('${groups[lang]!.length} class${groups[lang]!.length == 1 ? '' : 'es'}',
-                          style: GoogleFonts.poppins(color: textColor.withOpacity(0.55), fontSize: 11)),
+                      Text(
+                        '${groups[lang]!.length} class${groups[lang]!.length == 1 ? '' : 'es'}',
+                        style: GoogleFonts.poppins(
+                          color: textColor.withOpacity(0.55),
+                          fontSize: 11,
+                        ),
+                      ),
                     ],
                   ),
                 ),

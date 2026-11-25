@@ -11,6 +11,7 @@ import 'package:lets_talk/services/app_update_checker.dart';
 import 'package:lets_talk/services/class_reminder.dart';
 import 'package:lets_talk/services/stage_access.dart';
 import 'package:lets_talk/services/material_store.dart';
+import 'package:lets_talk/Screens/stage_messages_screen.dart';
 import 'package:lets_talk/Screens/Hindi_allscreens/Hindi_meteral_5/Hindi_stage1_screen.dart';
 import 'package:lets_talk/Screens/Hindi_allscreens/Hindi_meteral_5/Hindi_stage2_screen.dart';
 import 'package:lets_talk/Screens/Hindi_allscreens/Hindi_meteral_5/Hindi_stage3_screen.dart';
@@ -125,7 +126,7 @@ class _HindiMainScreenState extends State<HindiMainScreen>
       _showPromoPopup();
     }
     // 📚 new / updated study material from the admin → saved on the phone
-    MaterialStore.syncForUser(authController.userData);
+    MaterialStore.syncForUser(authController.userData, force: true);
   }
 
   // 🎬 Admin poster / reel popup (once per app open, X closes it)
@@ -628,6 +629,9 @@ class _HindiMainScreenState extends State<HindiMainScreen>
                     ],
                   ),
                 ),
+                const SizedBox(width: 8),
+                // 🔔 messages from the institute for MY stage (red count = new)
+                const StageMessagesBell(),
               ],
             ),
             const SizedBox(height: 17),
@@ -1399,6 +1403,12 @@ class _HindiMainScreenState extends State<HindiMainScreen>
     required Color secondary,
     required VoidCallback onTap,
   }) {
+    // 🎨 unlocked → its level colour (soft): 1–2 teal, 3–4 yellow, 5–7 blue
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final lvl = _levelOfStage(number);
+    final accent = _levelColor(lvl);
+    final ink = _levelInk(lvl, isDark);
+
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(14),
@@ -1415,19 +1425,20 @@ class _HindiMainScreenState extends State<HindiMainScreen>
                   decoration: BoxDecoration(
                     color: locked
                         ? soft
-                        : AppColors.navy.withValues(alpha: 0.075),
+                        : accent.withValues(alpha: isDark ? 0.10 : 0.06),
                     borderRadius: BorderRadius.circular(15),
                     border: Border.all(
                       color: locked
                           ? AppColors.border.withValues(alpha: 0.65)
-                          : AppColors.teal.withValues(alpha: 0.30),
+                          : accent.withValues(alpha: isDark ? 0.40 : 0.32),
+                      width: 1.1,
                     ),
                   ),
                   child: Icon(
                     locked
                         ? Icons.lock_outline_rounded
                         : Icons.videocam_rounded,
-                    color: locked ? secondary : AppColors.navy,
+                    color: locked ? secondary : ink,
                     size: 21,
                   ),
                 ),
@@ -1438,8 +1449,8 @@ class _HindiMainScreenState extends State<HindiMainScreen>
                     child: Container(
                       width: 16,
                       height: 16,
-                      decoration: const BoxDecoration(
-                        color: AppColors.teal,
+                      decoration: BoxDecoration(
+                        color: accent,
                         shape: BoxShape.circle,
                       ),
                       child: const Icon(
@@ -1457,7 +1468,9 @@ class _HindiMainScreenState extends State<HindiMainScreen>
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: GoogleFonts.poppins(
-                color: locked ? secondary : AppColors.navy,
+                color: locked
+                    ? secondary
+                    : (isDark ? AppColors.darkText : AppColors.navy),
                 fontSize: 9.5,
                 fontWeight: FontWeight.w600,
               ),
@@ -1481,7 +1494,7 @@ class _HindiMainScreenState extends State<HindiMainScreen>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Hindi Study Material',
+                'Hindi Study Material👇',
                 style: GoogleFonts.poppins(
                   color: text,
                   fontSize: 18,
@@ -1490,7 +1503,7 @@ class _HindiMainScreenState extends State<HindiMainScreen>
               ),
               const SizedBox(height: 2),
               Text(
-                'Learn step by step and build your confidence',
+                'Learn stage by stage and build your confidence',
                 style: GoogleFonts.poppins(color: secondary, fontSize: 10.5),
               ),
             ],
