@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:get/get.dart';
 import 'package:lets_talk/Controllers/authContoller.dart';
@@ -354,157 +355,170 @@ class _HindiMainScreenState extends State<HindiMainScreen>
       },
     ];
 
-    return Scaffold(
-      backgroundColor: background,
-      body: Column(
-        children: [
-          // FIXED APP BAR — this stays on screen while the content scrolls.
-          _buildAppBar(
-            context,
-            isDark: isDark,
-            text: text,
-            secondary: secondary,
-          ),
+    // 🎨 status bar = same navy as the header, white icons (from the first frame)
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+      ),
+      child: Scaffold(
+        backgroundColor: background,
+        body: Column(
+          children: [
+            // FIXED APP BAR — this stays on screen while the content scrolls.
+            _buildAppBar(
+              context,
+              isDark: isDark,
+              text: text,
+              secondary: secondary,
+            ),
 
-          // ONLY THIS AREA SCROLLS.
-          Expanded(
-            child: SafeArea(
-              top: false,
-              bottom: false,
-              child: RefreshIndicator(
-                color: AppColors.teal,
-                backgroundColor: surface,
-                onRefresh: _refreshAllData,
-                child: CustomScrollView(
-                  physics: const AlwaysScrollableScrollPhysics(
-                    parent: BouncingScrollPhysics(),
-                  ),
-                  slivers: [
-                    SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-                      sliver: SliverToBoxAdapter(
-                        child: Obx(
-                          () => Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              if (ClassModeController.to.assemblyOn)
-                                _buildAssemblyCard(),
-                              if (ClassModeController.to.rainCoversAny(
-                                    authController.userData['hindiAccess'],
-                                  ) &&
-                                  (authController.userData['mode'] ?? 'online')
-                                          .toString()
-                                          .toLowerCase() ==
-                                      'offline')
-                                _buildRainNotice(),
-                              // 📢 Notice from manager (same as the English home)
-                              if (authController.adminMessage.value != null &&
-                                  authController.isMessageVisible.value)
-                                _buildAdminNotice(
-                                  surface: surface,
-                                  text: text,
-                                  secondary: secondary,
-                                ),
-                              _buildProgressHero(
-                                isDark: isDark,
-                                unlocked: _unlockedCount(),
-                              ),
-                              const SizedBox(height: 20),
-                              _buildOnlineCard(
-                                context,
-                                isDark: isDark,
-                                surface: surface,
-                                soft: soft,
-                                text: text,
-                                secondary: secondary,
-                                border: border,
-                                // 🎓 finished stages → no "join class" (material stays open below)
-                                stages: [
-                                  for (var i = 0; i < onlineStages.length; i++)
-                                    if (!StageAccess.finished(
-                                      authController.userData,
-                                      'Hindi',
-                                      'stage${i + 1}',
-                                    ))
-                                      {...onlineStages[i], 'number': i + 1},
-                                ],
-                              ),
-                              const SizedBox(height: 24),
-                              _buildSectionHeader(
-                                text: text,
-                                secondary: secondary,
-                                unlocked: _unlockedCount(),
-                              ),
-                              const SizedBox(height: 12),
-                              // 🪜 3 levels → tap a level to see its stages
-                              for (final level in _levels)
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: 10),
-                                  child: _buildLevelCard(
-                                    isDark: isDark,
+            // ONLY THIS AREA SCROLLS.
+            Expanded(
+              child: SafeArea(
+                top: false,
+                bottom: false,
+                child: RefreshIndicator(
+                  color: AppColors.teal,
+                  backgroundColor: surface,
+                  onRefresh: _refreshAllData,
+                  child: CustomScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(
+                      parent: BouncingScrollPhysics(),
+                    ),
+                    slivers: [
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+                        sliver: SliverToBoxAdapter(
+                          child: Obx(
+                            () => Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                if (ClassModeController.to.assemblyOn)
+                                  _buildAssemblyCard(),
+                                if (ClassModeController.to.rainCoversAny(
+                                      authController.userData['hindiAccess'],
+                                    ) &&
+                                    (authController.userData['mode'] ??
+                                                'online')
+                                            .toString()
+                                            .toLowerCase() ==
+                                        'offline')
+                                  _buildRainNotice(),
+                                // 📢 Notice from manager (same as the English home)
+                                if (authController.adminMessage.value != null &&
+                                    authController.isMessageVisible.value)
+                                  _buildAdminNotice(
                                     surface: surface,
-                                    border: border,
                                     text: text,
                                     secondary: secondary,
-                                    level: level,
-                                    openByDefault: _defaultLevel(),
-                                    stageCards: [
-                                      for (final number
-                                          in level['stages'] as List<int>)
-                                        Padding(
-                                          padding: const EdgeInsets.only(
-                                            top: 8,
-                                          ),
-                                          child: _buildStageCard(
-                                            context,
-                                            isDark: isDark,
-                                            surface: surface,
-                                            soft: soft,
-                                            text: text,
-                                            secondary: secondary,
-                                            border: border,
-                                            number: number,
-                                            title:
-                                                stages[number - 1]['title']
-                                                    as String,
-                                            subtitle:
-                                                stages[number - 1]['subtitle']
-                                                    as String,
-                                            description:
-                                                stages[number -
-                                                        1]['description']
-                                                    as String,
-                                            icon:
-                                                stages[number - 1]['icon']
-                                                    as IconData,
-                                            locked: _isLocked('stage$number'),
-                                            destination:
-                                                stages[number -
-                                                        1]['destination']
-                                                    as Widget,
-                                            levelColor: _levelColor(
-                                              level['num'] as int,
-                                            ),
-                                            levelInk: _levelInk(
-                                              level['num'] as int,
-                                              isDark,
-                                            ),
-                                          ),
-                                        ),
-                                    ],
                                   ),
+                                _buildProgressHero(
+                                  isDark: isDark,
+                                  unlocked: _unlockedCount(),
                                 ),
-                            ],
+                                const SizedBox(height: 20),
+                                _buildOnlineCard(
+                                  context,
+                                  isDark: isDark,
+                                  surface: surface,
+                                  soft: soft,
+                                  text: text,
+                                  secondary: secondary,
+                                  border: border,
+                                  // 🎓 finished stages → no "join class" (material stays open below)
+                                  stages: [
+                                    for (
+                                      var i = 0;
+                                      i < onlineStages.length;
+                                      i++
+                                    )
+                                      if (!StageAccess.finished(
+                                        authController.userData,
+                                        'Hindi',
+                                        'stage${i + 1}',
+                                      ))
+                                        {...onlineStages[i], 'number': i + 1},
+                                  ],
+                                ),
+                                const SizedBox(height: 24),
+                                _buildSectionHeader(
+                                  text: text,
+                                  secondary: secondary,
+                                  unlocked: _unlockedCount(),
+                                ),
+                                const SizedBox(height: 12),
+                                // 🪜 3 levels → tap a level to see its stages
+                                for (final level in _levels)
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: 10),
+                                    child: _buildLevelCard(
+                                      isDark: isDark,
+                                      surface: surface,
+                                      border: border,
+                                      text: text,
+                                      secondary: secondary,
+                                      level: level,
+                                      openByDefault: _defaultLevel(),
+                                      stageCards: [
+                                        for (final number
+                                            in level['stages'] as List<int>)
+                                          Padding(
+                                            padding: const EdgeInsets.only(
+                                              top: 8,
+                                            ),
+                                            child: _buildStageCard(
+                                              context,
+                                              isDark: isDark,
+                                              surface: surface,
+                                              soft: soft,
+                                              text: text,
+                                              secondary: secondary,
+                                              border: border,
+                                              number: number,
+                                              title:
+                                                  stages[number - 1]['title']
+                                                      as String,
+                                              subtitle:
+                                                  stages[number - 1]['subtitle']
+                                                      as String,
+                                              description:
+                                                  stages[number -
+                                                          1]['description']
+                                                      as String,
+                                              icon:
+                                                  stages[number - 1]['icon']
+                                                      as IconData,
+                                              locked: _isLocked('stage$number'),
+                                              destination:
+                                                  stages[number -
+                                                          1]['destination']
+                                                      as Widget,
+                                              levelColor: _levelColor(
+                                                level['num'] as int,
+                                              ),
+                                              levelInk: _levelInk(
+                                                level['num'] as int,
+                                                isDark,
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

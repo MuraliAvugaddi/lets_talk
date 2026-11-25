@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -45,7 +46,20 @@ class _SplashScreenState extends State<SplashScreen>
     final bool hasToken = box.hasData('token');
 
     if (hasToken) {
-      Get.offAll(() => const MainNavigationScreen());
+      // 🎨 switch the status bar to the navy header style NOW (not 1 s later
+      //    when the home screen finishes sliding in)
+      SystemChrome.setSystemUIOverlayStyle(
+        const SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: Brightness.light,
+          statusBarBrightness: Brightness.dark,
+        ),
+      );
+      Get.offAll(
+        () => const MainNavigationScreen(),
+        transition: Transition.fadeIn,
+        duration: const Duration(milliseconds: 250),
+      );
     } else {
       Get.offAll(() => const WelcomeScreen());
     }
