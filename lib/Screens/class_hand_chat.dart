@@ -196,6 +196,19 @@ class _StudentChatSheetState extends State<_StudentChatSheet> {
     });
   }
 
+  /// 📋 copy the trainer's message (questions, words, sentences)
+  Future<void> _copy(String text) async {
+    await Clipboard.setData(ClipboardData(text: text));
+    HapticFeedback.selectionClick();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Message copied'),
+        duration: Duration(seconds: 2),
+      ),
+    );
+  }
+
   Future<void> _send() async {
     if (_sending || _text.text.trim().isEmpty) return;
     setState(() => _sending = true);
@@ -279,7 +292,10 @@ class _StudentChatSheetState extends State<_StudentChatSheet> {
                     itemCount: list.length,
                     itemBuilder: (_, i) {
                       final m = list[i];
-                      return Align(
+                      // 📋 long-press a trainer message → copy it (important questions)
+                      return GestureDetector(
+                        onLongPress: m.mine ? null : () => _copy(m.text),
+                        child: Align(
                         alignment: m.mine
                             ? Alignment.centerRight
                             : Alignment.centerLeft,
@@ -315,15 +331,51 @@ class _StudentChatSheetState extends State<_StudentChatSheet> {
                                 ),
                               ),
                               const SizedBox(height: 2),
-                              Text(
-                                m.text,
-                                style: GoogleFonts.poppins(
-                                  fontSize: 13,
-                                  color: m.mine ? Colors.white : textColor,
+                              // trainer messages: select any part, or tap "Copy"
+                              m.mine
+                                  ? Text(
+                                      m.text,
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 13,
+                                        color: Colors.white,
+                                      ),
+                                    )
+                                  : SelectableText(
+                                      m.text,
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 13,
+                                        color: textColor,
+                                      ),
+                                    ),
+                              if (!m.mine)
+                                Align(
+                                  alignment: Alignment.centerRight,
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(8),
+                                    onTap: () => _copy(m.text),
+                                    child: Padding(
+                                      padding: const EdgeInsets.fromLTRB(6, 4, 2, 0),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(Icons.copy_rounded, size: 13, color: secondary),
+                                          const SizedBox(width: 3),
+                                          Text(
+                                            'Copy',
+                                            style: GoogleFonts.poppins(
+                                              fontSize: 10.5,
+                                              fontWeight: FontWeight.w600,
+                                              color: secondary,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
                                 ),
-                              ),
                             ],
                           ),
+                        ),
                         ),
                       );
                     },
@@ -337,9 +389,9 @@ class _StudentChatSheetState extends State<_StudentChatSheet> {
                     Expanded(
                       child: TextField(
                         controller: _text,
-                        maxLength: 300,
+                        maxLength: 500,
                         minLines: 1,
-                        maxLines: 3,
+                        maxLines: 4,
                         style: GoogleFonts.poppins(
                           fontSize: 13,
                           color: textColor,

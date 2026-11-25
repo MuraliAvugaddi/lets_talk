@@ -1,3 +1,4 @@
 {
-    "cmake.sourceDirectory": "C:/flutter projects/let's speak/lets_talk/linux"
+    "cmake.sourceDirectory": "C:/flutter projects/let's speak/lets_talk/linux",
+    "C_Cpp.errorSquiggles": "disabled"
 }

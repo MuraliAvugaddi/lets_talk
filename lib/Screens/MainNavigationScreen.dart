@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:google_nav_bar/google_nav_bar.dart';
+import 'package:lets_talk/Screens/widgets/mycoureses.dart';
 import 'package:line_icons/line_icons.dart';
-
+import 'package:lets_talk/Controllers/authContoller.dart';
 import 'package:lets_talk/Screens/Test_screens/Test_Main_screen.dart';
 import 'package:lets_talk/Screens/account_screen.dart';
 import 'package:lets_talk/Screens/Hindi_allscreens/Hini_Home_screen.dart';
 import 'package:lets_talk/Screens/home_screen.dart';
-import 'package:lets_talk/Screens/app_colors.dart';
 
 class MainNavigationScreen extends StatefulWidget {
   final int initialIndex; // 🚀 Added parameter
@@ -17,13 +18,19 @@ class MainNavigationScreen extends StatefulWidget {
   State<MainNavigationScreen> createState() => _MainNavigationScreenState();
 }
 
+// Tabs (always the same numbers, also for initialIndex):
+//   0 = English, 1 = Hindi, 2 = Test, 3 = Account
+// 🌐 Only the student's course is shown:
+//   • has English / Hindi stages (current or finished) → those tabs
+//   • no stages yet (new student) → the language chosen at sign-up
+//   • the admin opens the other course too → both tabs appear by themselves
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
-  late int _selectedIndex;
+  late int _selectedTab;
 
   @override
   void initState() {
     super.initState();
-    _selectedIndex = widget.initialIndex; // 🚀 Initialize with passed index
+    _selectedTab = widget.initialIndex; // 🚀 Initialize with passed tab
   }
 
   static final List<Widget> _screens = <Widget>[
@@ -33,8 +40,28 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     const AccountScreen(),
   ];
 
+  /// Which tabs this student sees (0 English, 1 Hindi, 2 Test, 3 Account)
+  static List<int> visibleTabs(Map u) {
+    final courses = myCourses(u);
+    return [
+      if (courses.contains('English')) 0,
+      if (courses.contains('Hindi')) 1,
+      2,
+      3,
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
+    return Obx(() {
+      final auth = Get.find<AuthController>();
+      final tabs = visibleTabs(Map<String, dynamic>.from(auth.userData));
+      if (!tabs.contains(_selectedTab)) _selectedTab = tabs.first;
+      return _buildShell(context, tabs, tabs.indexOf(_selectedTab));
+    });
+  }
+
+  Widget _buildShell(BuildContext context, List<int> tabs, int selectedIndex) {
     final theme = Theme.of(context);
     final bool isDark = theme.brightness == Brightness.dark;
 
@@ -51,14 +78,19 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     const Color darkBorder = Color(0xFF285267);
 
     final Color navBackground = isDark ? darkNavBackground : lightNavBackground;
-    final Color selectedBackground = isDark ? darkSelectedBackground : lightSelectedBackground;
+    final Color selectedBackground = isDark
+        ? darkSelectedBackground
+        : lightSelectedBackground;
     final Color selectedText = isDark ? darkSelectedText : lightSelectedText;
     final Color inactiveColor = isDark ? darkInactive : lightInactive;
     final Color borderColor = isDark ? darkBorder : lightBorder;
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
-      body: IndexedStack(index: _selectedIndex, children: _screens),
+      body: IndexedStack(
+        index: selectedIndex,
+        children: [for (final t in tabs) _screens[t]],
+      ),
       bottomNavigationBar: Container(
         color: navBackground,
         padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
@@ -80,41 +112,53 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
               ],
             ),
             child: GNav(
-              selectedIndex: _selectedIndex,
+              key: ValueKey(tabs.join(',')), // tabs changed → fresh bar
+              selectedIndex: selectedIndex,
               onTabChange: (index) {
-                if (_selectedIndex == index) return;
+                if (selectedIndex == index) return;
                 setState(() {
-                  _selectedIndex = index;
+                  _selectedTab = tabs[index];
                 });
               },
               backgroundColor: Colors.transparent,
-              gap: 5,
+              // 3 tabs (only one course) → spread evenly with bigger buttons
+              // 4 tabs (English + Hindi) → same as before
+              mainAxisAlignment: tabs.length <= 3
+                  ? MainAxisAlignment.spaceEvenly
+                  : MainAxisAlignment.spaceBetween,
+              gap: tabs.length <= 3 ? 7 : 5,
+              iconSize: tabs.length <= 3 ? 23 : 22,
               tabBorderRadius: 15,
-              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+              padding: EdgeInsets.symmetric(
+                horizontal: tabs.length <= 3 ? 18 : 11,
+                vertical: 9,
+              ),
               duration: const Duration(milliseconds: 220),
               curve: Curves.easeOutCubic,
               color: inactiveColor,
               activeColor: selectedText,
               tabBackgroundColor: selectedBackground,
               tabs: [
-                GButton(
-                  icon: LineIcons.book,
-                  text: 'English',
-                  textStyle: GoogleFonts.poppins(
-                    color: selectedText,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
+                if (tabs.contains(0))
+                  GButton(
+                    icon: LineIcons.book,
+                    text: 'English',
+                    textStyle: GoogleFonts.poppins(
+                      color: selectedText,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                ),
-                GButton(
-                  icon: LineIcons.language,
-                  text: 'Hindi',
-                  textStyle: GoogleFonts.poppins(
-                    color: selectedText,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
+                if (tabs.contains(1))
+                  GButton(
+                    icon: LineIcons.language,
+                    text: 'Hindi',
+                    textStyle: GoogleFonts.poppins(
+                      color: selectedText,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                ),
                 GButton(
                   icon: LineIcons.fileContract,
                   text: 'Test',

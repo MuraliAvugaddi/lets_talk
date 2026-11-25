@@ -106,7 +106,7 @@ class ForgotPasswordScreen extends GetView<AuthController> {
                             const SizedBox(width: 7),
 
                             Text(
-                              "Let's Speak",
+                              "Let's Speak With Surendra",
                               style: GoogleFonts.poppins(
                                 color: navy,
                                 fontSize: 12,
@@ -420,7 +420,7 @@ class ForgotPasswordScreen extends GetView<AuthController> {
                       const SizedBox(height: 20),
 
                       Text(
-                        "Learn • Speak • Grow",
+                        "Speak • Shine • Succeed",
                         style: GoogleFonts.poppins(
                           color: textSecondary,
                           fontSize: 10,

@@ -13,6 +13,7 @@ import 'package:lets_talk/Screens/app_colors.dart'; // 🚀 Added missing AppCol
 import 'package:lets_talk/Screens/auth/otp_verification_screen.dart';
 import 'package:lets_talk/Screens/auth/reset_password_screen.dart';
 import 'package:lets_talk/Screens/auth/signup_batch_screen.dart';
+import 'package:lets_talk/Screens/auth/signup_language_screen.dart';
 import 'package:lets_talk/Screens/auth/signup_screen2.dart';
 import 'package:lets_talk/Screens/auth/welcome_screen.dart';
 import 'package:lets_talk/apis/api_endpoint.dart';
@@ -60,6 +61,7 @@ var resendIn = 0.obs; // seconds until "Resend code" is allowed
 Timer? _resendTimer;
 var currentOtpFlow = OtpFlowType.registration.obs;
 String selectedMode = "online";
+var selectedLanguage = 'English'.obs; // 🌐 course chosen at sign-up: English / Hindi
 var selectedBatch = ''.obs; // canonical label, e.g. "05:30 AM - 07:00 AM"
 var isSavingBatch = false.obs;
 
@@ -411,9 +413,15 @@ colorText: Colors.white,
 }
 }
 
-// Step 2 → Step 3: remember the mode, then ask for the class timing
+// Step 2 → language: remember the mode, then ask English or Hindi
 void initiateSignupOtp(String mode) {
 selectedMode = mode;
+Get.to(() => const SignupLanguageScreen());
+}
+
+// 🌐 Language → class timing
+void chooseLanguageAndContinue() {
+if (selectedLanguage.value != 'Hindi') selectedLanguage.value = 'English';
 Get.to(() => const SignupBatchScreen());
 }
 
@@ -446,6 +454,7 @@ body: jsonEncode({
 "password": passwordController.text,
 "mode": selectedMode,
 "batchTime": selectedBatch.value,
+"language": selectedLanguage.value, // 🌐 English / Hindi
 "otpToken": otpToken, // 🔐 proof that this phone number was verified
 "app": "student",
 }),

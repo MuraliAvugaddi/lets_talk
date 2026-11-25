@@ -5,7 +5,12 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:get/get.dart';
 import 'package:lets_talk/Controllers/authContoller.dart';
 import 'package:lets_talk/Controllers/classModeController.dart';
+import 'package:lets_talk/Controllers/promoController.dart';
+import 'package:lets_talk/Screens/home_screen.dart' show UpdateController;
+import 'package:lets_talk/services/app_update_checker.dart';
+import 'package:lets_talk/services/class_reminder.dart';
 import 'package:lets_talk/services/stage_access.dart';
+import 'package:lets_talk/services/material_store.dart';
 import 'package:lets_talk/Screens/Hindi_allscreens/Hindi_meteral_5/Hindi_stage1_screen.dart';
 import 'package:lets_talk/Screens/Hindi_allscreens/Hindi_meteral_5/Hindi_stage2_screen.dart';
 import 'package:lets_talk/Screens/Hindi_allscreens/Hindi_meteral_5/Hindi_stage3_screen.dart';
@@ -15,7 +20,6 @@ import 'package:lets_talk/Screens/Hindi_allscreens/Hindi_meteral_5/Hindi_stage6_
 import 'package:lets_talk/Screens/Hindi_allscreens/Hindi_meteral_5/Hindi_stage7_screen.dart';
 import 'package:lets_talk/Screens/widgets/assembly_join_screen.dart';
 import 'package:lets_talk/Screens/app_colors.dart';
-
 
 // --- HINDI ONLINE STAGE SCREENS ---
 import 'package:lets_talk/Screens/Hindi_allscreens/Hindi_online5/Hindi_online_stage1_screen.dart';
@@ -58,15 +62,50 @@ class HindiMainScreen extends StatefulWidget {
   State<HindiMainScreen> createState() => _HindiMainScreenState();
 }
 
-class _HindiMainScreenState extends State<HindiMainScreen> {
+class _HindiMainScreenState extends State<HindiMainScreen>
+    with WidgetsBindingObserver {
   final AuthController authController = Get.find<AuthController>();
+
+  // 🪜 Learning path levels: 1 = Beginner, 2 = Intermediate, 3 = Advanced
+  //    null = not chosen yet → the level of the student's current stage opens
+  int? _openLevel;
+  bool _levelChosen = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+
+    // 🌐 Hindi-only students never open the English tab → start the app-wide
+    //    helpers here too (each one runs only once, safe if both tabs exist)
+    if (!Get.isRegistered<UpdateController>()) {
+      Get.put(UpdateController()); // 📲 "new version available" popup
+    }
+    PromoController.to; // 🎬 posters & reels popup
+    ClassModeController.to; // 🌐 offline-online day / 🎙 special class
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _refreshAllData();
     });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) {
+      PromoController.to.onPaused();
+    }
+    if (state == AppLifecycleState.resumed) {
+      PromoController.to.onResumed();
+      _refreshAllData();
+      ClassReminder.refresh(authController.userData); // ⏰ class reminders
+      AppUpdateChecker.check(); // 📲 new version released meanwhile?
+    }
   }
 
   Future<void> _refreshAllData() async {
@@ -77,15 +116,35 @@ class _HindiMainScreenState extends State<HindiMainScreen> {
     }
     await Future.wait([
       authController.refreshProfile(),
-      ClassModeController.to.fetch(), // 🌐 offline-online day / 🎙 special class
+      authController.fetchNotice(), // 📢 notice from manager
+      ClassModeController.to
+          .fetch(), // 🌐 offline-online day / 🎙 special class
     ]);
+    if (mounted) {
+      setState(() {});
+      _showPromoPopup();
+    }
+    // 📚 new / updated study material from the admin → saved on the phone
+    MaterialStore.syncForUser(authController.userData);
+  }
+
+  // 🎬 Admin poster / reel popup (once per app open, X closes it)
+  void _showPromoPopup() {
+    final rawMode = authController.userData['mode']
+        ?.toString()
+        .toLowerCase()
+        .trim();
+    final String userMode = (rawMode == 'offline') ? 'offline' : 'online';
+    PromoController.to.showIfNeeded(context, mode: userMode);
   }
 
   // 📚 study material: current stage OR finished stage (promoted / dropout)
-  bool _isLocked(String key) => !StageAccess.material(authController.userData, 'Hindi', key);
+  bool _isLocked(String key) =>
+      !StageAccess.material(authController.userData, 'Hindi', key);
 
   // 🎙 live class: only the CURRENT stage
-  bool _isLiveLocked(String key) => !StageAccess.live(authController.userData, 'Hindi', key);
+  bool _isLiveLocked(String key) =>
+      !StageAccess.live(authController.userData, 'Hindi', key);
 
   int _unlockedCount() {
     var count = 0;
@@ -222,42 +281,42 @@ class _HindiMainScreenState extends State<HindiMainScreen> {
       {
         'title': 'Stage 2 – Accuracy',
         'subtitle': 'Basic Grammar',
-        'description': 'Understand sentence structure',
+        'description': 'Learn essential grammar patterns',
         'icon': Icons.menu_book_rounded,
         'destination': const HindiStage2Screen(),
       },
       {
         'title': 'Stage 3 – Progression',
         'subtitle': 'Conversational Skills',
-        'description': 'Speak with more confidence',
+        'description': 'Speak naturally in daily situations',
         'icon': Icons.forum_rounded,
         'destination': const HindiStage3Screen(),
       },
       {
         'title': 'Stage 4 – Clarity',
         'subtitle': 'Vocabulary Expansion',
-        'description': 'Grow your everyday vocabulary',
+        'description': 'Grow your vocabulary and confidence',
         'icon': Icons.auto_stories_rounded,
         'destination': const HindiStage4Screen(),
       },
       {
         'title': 'Stage 5 – Confidence',
         'subtitle': 'Fluency Practice',
-        'description': 'Improve flow and accuracy',
+        'description': 'Improve your speaking fluency',
         'icon': Icons.record_voice_over_rounded,
         'destination': const HindiStage5Screen(),
       },
       {
         'title': 'Stage 6 – Fluency',
         'subtitle': 'Advanced Speaking',
-        'description': 'Strengthen advanced speaking',
+        'description': 'Strengthen advanced communication',
         'icon': Icons.mic_rounded,
         'destination': const HindiStage6Screen(),
       },
       {
         'title': 'Stage 7 – Mastery',
-        'subtitle': 'Mastery & Expression',
-        'description': 'Reach confident expression',
+        'subtitle': 'Mastery & Accent',
+        'description': 'Polish your Hindi communication',
         'icon': Icons.workspace_premium_rounded,
         'destination': const HindiStage7Screen(),
       },
@@ -327,10 +386,24 @@ class _HindiMainScreenState extends State<HindiMainScreen> {
                           () => Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              if (ClassModeController.to.assemblyOn) _buildAssemblyCard(),
-                              if (ClassModeController.to.rainCoversAny(authController.userData['hindiAccess']) &&
-                                  (authController.userData['mode'] ?? 'online').toString().toLowerCase() == 'offline')
+                              if (ClassModeController.to.assemblyOn)
+                                _buildAssemblyCard(),
+                              if (ClassModeController.to.rainCoversAny(
+                                    authController.userData['hindiAccess'],
+                                  ) &&
+                                  (authController.userData['mode'] ?? 'online')
+                                          .toString()
+                                          .toLowerCase() ==
+                                      'offline')
                                 _buildRainNotice(),
+                              // 📢 Notice from manager (same as the English home)
+                              if (authController.adminMessage.value != null &&
+                                  authController.isMessageVisible.value)
+                                _buildAdminNotice(
+                                  surface: surface,
+                                  text: text,
+                                  secondary: secondary,
+                                ),
                               _buildProgressHero(
                                 isDark: isDark,
                                 unlocked: _unlockedCount(),
@@ -347,7 +420,11 @@ class _HindiMainScreenState extends State<HindiMainScreen> {
                                 // 🎓 finished stages → no "join class" (material stays open below)
                                 stages: [
                                   for (var i = 0; i < onlineStages.length; i++)
-                                    if (!StageAccess.finished(authController.userData, 'Hindi', 'stage${i + 1}'))
+                                    if (!StageAccess.finished(
+                                      authController.userData,
+                                      'Hindi',
+                                      'stage${i + 1}',
+                                    ))
                                       {...onlineStages[i], 'number': i + 1},
                                 ],
                               ),
@@ -358,31 +435,64 @@ class _HindiMainScreenState extends State<HindiMainScreen> {
                                 unlocked: _unlockedCount(),
                               ),
                               const SizedBox(height: 12),
-                              ...List.generate(stages.length, (index) {
-                                final item = stages[index];
-                                final number = index + 1;
-                                final locked = _isLocked('stage$number');
-
-                                return Padding(
+                              // 🪜 3 levels → tap a level to see its stages
+                              for (final level in _levels)
+                                Padding(
                                   padding: const EdgeInsets.only(bottom: 10),
-                                  child: _buildStageCard(
-                                    context,
+                                  child: _buildLevelCard(
                                     isDark: isDark,
                                     surface: surface,
-                                    soft: soft,
+                                    border: border,
                                     text: text,
                                     secondary: secondary,
-                                    border: border,
-                                    number: number,
-                                    title: item['title'] as String,
-                                    subtitle: item['subtitle'] as String,
-                                    description: item['description'] as String,
-                                    icon: item['icon'] as IconData,
-                                    locked: locked,
-                                    destination: item['destination'] as Widget,
+                                    level: level,
+                                    openByDefault: _defaultLevel(),
+                                    stageCards: [
+                                      for (final number
+                                          in level['stages'] as List<int>)
+                                        Padding(
+                                          padding: const EdgeInsets.only(
+                                            top: 8,
+                                          ),
+                                          child: _buildStageCard(
+                                            context,
+                                            isDark: isDark,
+                                            surface: surface,
+                                            soft: soft,
+                                            text: text,
+                                            secondary: secondary,
+                                            border: border,
+                                            number: number,
+                                            title:
+                                                stages[number - 1]['title']
+                                                    as String,
+                                            subtitle:
+                                                stages[number - 1]['subtitle']
+                                                    as String,
+                                            description:
+                                                stages[number -
+                                                        1]['description']
+                                                    as String,
+                                            icon:
+                                                stages[number - 1]['icon']
+                                                    as IconData,
+                                            locked: _isLocked('stage$number'),
+                                            destination:
+                                                stages[number -
+                                                        1]['destination']
+                                                    as Widget,
+                                            levelColor: _levelColor(
+                                              level['num'] as int,
+                                            ),
+                                            levelInk: _levelInk(
+                                              level['num'] as int,
+                                              isDark,
+                                            ),
+                                          ),
+                                        ),
+                                    ],
                                   ),
-                                );
-                              }),
+                                ),
                             ],
                           ),
                         ),
@@ -539,7 +649,7 @@ class _HindiMainScreenState extends State<HindiMainScreen> {
                 ),
                 const Spacer(),
                 Text(
-                  '7 stages',
+                  '3 levels • 7 stages',
                   style: GoogleFonts.poppins(
                     color: Colors.white.withValues(alpha: 0.65),
                     fontSize: 10,
@@ -577,19 +687,29 @@ class _HindiMainScreenState extends State<HindiMainScreen> {
         children: [
           Row(
             children: [
+              // 🖼 Let's Speak logo (same as the English home, was the ✨ stars icon)
               Container(
-                width: 47,
-                height: 47,
+                width: 48,
+                height: 48,
+                padding: const EdgeInsets.all(2),
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [AppColors.navy, AppColors.blue],
-                  ),
+                  color: Colors.white,
                   borderRadius: BorderRadius.circular(15),
+                  border: Border.all(
+                    color: AppColors.navy.withValues(alpha: 0.12),
+                  ),
                 ),
-                child: const Icon(
-                  Icons.auto_awesome_rounded,
-                  color: AppColors.yellow,
-                  size: 23,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(13),
+                  child: Image.asset(
+                    "assets/images/let'sspeak new logo with sir photo.png",
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, __, ___) => const Icon(
+                      Icons.auto_awesome_rounded,
+                      color: AppColors.navy,
+                      size: 23,
+                    ),
+                  ),
                 ),
               ),
               const SizedBox(width: 12),
@@ -654,17 +774,408 @@ class _HindiMainScreenState extends State<HindiMainScreen> {
     );
   }
 
+  // ============================================================
+  // 🪜 LEVELS (Beginner • Intermediate • Advanced)
+  // ============================================================
+
+  // 🎨 colours from the "7 stages towards mastery" poster
+  static const Color _posterTeal = Color(0xFF3A939B); // stage 1–2 blocks
+  static const Color _posterTealText = Color(0xFF2FA79B); // stage 1–2 text
+  static const Color _posterYellow = Color(0xFFF8C032); // stage 3–4 blocks
+  static const Color _posterYellowText = Color(0xFFD6A420); // stage 3–4 text
+  static const Color _posterBlue = Color(0xFF12509A); // stage 5–7 blocks + text
+
+  static const List<Map<String, dynamic>> _levels = [
+    {
+      'num': 1,
+      'name': 'Beginner Level',
+      'range': 'Stage 1 – 2',
+      'stages': [1, 2],
+    },
+    {
+      'num': 2,
+      'name': 'Intermediate Level',
+      'range': 'Stage 3 – 4',
+      'stages': [3, 4],
+    },
+    {
+      'num': 3,
+      'name': 'Advanced Level',
+      'range': 'Stage 5 – 7',
+      'stages': [5, 6, 7],
+    },
+  ];
+
+  Color _levelColor(int level) => level == 1
+      ? _posterTeal
+      : level == 2
+      ? _posterYellow
+      : _posterBlue;
+
+  /// colour for text/icons on white (yellow text is hard to read → amber)
+  Color _levelInk(int level, bool isDark) => level == 1
+      ? _posterTealText
+      : level == 2
+      ? (isDark ? _posterYellow : _posterYellowText)
+      : (isDark ? AppColors.periwinkle : _posterBlue);
+
+  int _levelOfStage(int stageNum) => stageNum <= 2
+      ? 1
+      : stageNum <= 4
+      ? 2
+      : 3;
+
+  /// The level of the student's newest unlocked stage opens by itself
+  int _defaultLevel() {
+    int newest = 1;
+    for (var i = 1; i <= 7; i++) {
+      if (!_isLocked('stage$i')) newest = i;
+    }
+    return _levelOfStage(newest);
+  }
+
+  Widget _buildLevelCard({
+    required bool isDark,
+    required Color surface,
+    required Color border,
+    required Color text,
+    required Color secondary,
+    required Map<String, dynamic> level,
+    required int openByDefault,
+    required List<Widget> stageCards,
+  }) {
+    final int lvl = level['num'] as int;
+    final bool isOpen = (_levelChosen ? _openLevel : openByDefault) == lvl;
+    final Color color = _levelColor(lvl);
+    final Color ink = _levelInk(lvl, isDark);
+    final List<int> nums = level['stages'] as List<int>;
+    final int unlocked = nums.where((n) => !_isLocked('stage$n')).length;
+    final bool allLocked = unlocked == 0;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: isOpen ? color.withValues(alpha: 0.55) : border,
+          width: isOpen ? 1.4 : 1,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.navy.withValues(alpha: isOpen ? 0.08 : 0.04),
+            blurRadius: isOpen ? 16 : 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          // ---------- level header (tap = open / close) ----------
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => setState(() {
+              _levelChosen = true;
+              _openLevel = isOpen ? null : lvl;
+            }),
+            child: Padding(
+              padding: const EdgeInsets.all(11),
+              child: Row(
+                children: [
+                  Container(
+                    width: 52,
+                    height: 52,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [color, color.withValues(alpha: 0.78)],
+                      ),
+                      borderRadius: BorderRadius.circular(15),
+                      boxShadow: [
+                        BoxShadow(
+                          color: color.withValues(alpha: 0.30),
+                          blurRadius: 8,
+                          offset: const Offset(0, 3),
+                        ),
+                      ],
+                    ),
+                    child: Center(
+                      child: Text(
+                        '$lvl',
+                        style: GoogleFonts.poppins(
+                          color: lvl == 2 ? AppColors.deepNavy : Colors.white,
+                          fontSize: 24,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'LEVEL $lvl',
+                          style: GoogleFonts.poppins(
+                            color: ink,
+                            fontSize: 9,
+                            letterSpacing: 1.1,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        Text(
+                          level['name'] as String,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.poppins(
+                            color: text,
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w700,
+                            height: 1.2,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Row(
+                          children: [
+                            Icon(
+                              allLocked
+                                  ? Icons.lock_outline_rounded
+                                  : Icons.layers_rounded,
+                              color: allLocked ? secondary : ink,
+                              size: 11,
+                            ),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                '${level['range']} • $unlocked/${nums.length} unlocked',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.poppins(
+                                  color: secondary,
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  AnimatedRotation(
+                    turns: isOpen ? 0.5 : 0,
+                    duration: const Duration(milliseconds: 220),
+                    child: Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: color.withValues(alpha: isDark ? 0.20 : 0.12),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        color: ink,
+                        size: 20,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          // ---------- stages of this level ----------
+          AnimatedSize(
+            duration: const Duration(milliseconds: 240),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: !isOpen
+                ? const SizedBox(width: double.infinity)
+                : Padding(
+                    padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+                    child: Column(children: stageCards),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // 📢 Notice from manager — tap to read all, X hides it until a NEW notice
+  Widget _buildAdminNotice({
+    required Color surface,
+    required Color text,
+    required Color secondary,
+  }) {
+    return GestureDetector(
+      onTap: () => _showFullNotice(text: text, surface: surface),
+      child: Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(bottom: 14),
+        padding: const EdgeInsets.fromLTRB(12, 11, 10, 11),
+        decoration: BoxDecoration(
+          color: surface,
+          borderRadius: BorderRadius.circular(17),
+          border: Border.all(color: AppColors.yellow.withValues(alpha: 0.42)),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.yellow.withValues(alpha: 0.07),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: AppColors.yellow.withValues(alpha: 0.13),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(
+                Icons.campaign_rounded,
+                color: AppColors.yellow,
+                size: 19,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Notice from Manager',
+                    style: GoogleFonts.poppins(
+                      color: AppColors.yellow,
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 1),
+                  Text(
+                    authController.adminMessage.value ?? '',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.poppins(
+                      color: secondary,
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              splashRadius: 18,
+              onPressed: authController.dismissNotice,
+              icon: Icon(Icons.close_rounded, color: secondary, size: 18),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showFullNotice({required Color text, required Color surface}) {
+    final msg = authController.adminMessage.value ?? '';
+    if (msg.isEmpty) return;
+    Get.dialog(
+      Dialog(
+        backgroundColor: surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 14),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: AppColors.yellow.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(
+                      Icons.campaign_rounded,
+                      color: AppColors.yellow,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    'Notice from Manager',
+                    style: GoogleFonts.poppins(
+                      color: text,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.of(context).size.height * 0.5,
+                ),
+                child: SingleChildScrollView(
+                  child: Text(
+                    msg,
+                    style: GoogleFonts.poppins(
+                      color: text,
+                      fontSize: 13,
+                      height: 1.5,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: () => Get.back(),
+                  child: Text(
+                    'OK',
+                    style: GoogleFonts.poppins(
+                      color: AppColors.navy,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   // 🎙 Special class card (everyone joins one class)
   Widget _buildAssemblyCard() {
     final cm = ClassModeController.to;
     return GestureDetector(
-      onTap: () => Get.to(() => AssemblyJoinScreen(title: cm.assemblyTitle, startTime: cm.assemblyTime)),
+      onTap: () => Get.to(
+        () => AssemblyJoinScreen(
+          title: cm.assemblyTitle,
+          startTime: cm.assemblyTime,
+        ),
+      ),
       child: Container(
         width: double.infinity,
         margin: const EdgeInsets.only(bottom: 14),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(colors: [Color(0xFF7B2FF7), Color(0xFFD6336C)]),
+          gradient: const LinearGradient(
+            colors: [Color(0xFF7B2FF7), Color(0xFFD6336C)],
+          ),
           borderRadius: BorderRadius.circular(18),
         ),
         child: Row(
@@ -672,31 +1183,56 @@ class _HindiMainScreenState extends State<HindiMainScreen> {
             Container(
               width: 44,
               height: 44,
-              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(13)),
-              child: const Icon(Icons.record_voice_over_rounded, color: Colors.white, size: 22),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.18),
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: const Icon(
+                Icons.record_voice_over_rounded,
+                color: Colors.white,
+                size: 22,
+              ),
             ),
             const SizedBox(width: 11),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(cm.assemblyTitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.poppins(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w800)),
+                  Text(
+                    cm.assemblyTitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.poppins(
+                      color: Colors.white,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
                   Text(
                     'Today ${cm.assemblyTime.isNotEmpty ? 'at ${cm.assemblyTime} ' : ''}• all students join one class',
                     maxLines: 2,
-                    style: GoogleFonts.poppins(color: Colors.white.withValues(alpha: 0.85), fontSize: 10),
+                    style: GoogleFonts.poppins(
+                      color: Colors.white.withValues(alpha: 0.85),
+                      fontSize: 10,
+                    ),
                   ),
                 ],
               ),
             ),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
-              child: Text('Join',
-                  style: GoogleFonts.poppins(color: const Color(0xFF7B2FF7), fontSize: 12, fontWeight: FontWeight.w800)),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                'Join',
+                style: GoogleFonts.poppins(
+                  color: const Color(0xFF7B2FF7),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
             ),
           ],
         ),
@@ -722,7 +1258,12 @@ class _HindiMainScreenState extends State<HindiMainScreen> {
           Expanded(
             child: Text(
               '${ClassModeController.to.onlineReason.isNotEmpty ? '${ClassModeController.to.onlineReason} • ' : ''}${ClassModeController.to.rainStagesText.isNotEmpty ? '${ClassModeController.to.rainStagesText}: ' : ''}Today your class is ONLINE. Join from "Interactive Classes" at your usual time — your trainer teaches there.',
-              style: GoogleFonts.poppins(color: AppColors.blue, fontSize: 10.5, fontWeight: FontWeight.w600, height: 1.35),
+              style: GoogleFonts.poppins(
+                color: AppColors.blue,
+                fontSize: 10.5,
+                fontWeight: FontWeight.w600,
+                height: 1.35,
+              ),
             ),
           ),
         ],
@@ -778,7 +1319,7 @@ class _HindiMainScreenState extends State<HindiMainScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Interactive Classes',
+                      'Select your stage & Join👇',
                       style: GoogleFonts.poppins(
                         color: text,
                         fontSize: 13.5,
@@ -786,7 +1327,8 @@ class _HindiMainScreenState extends State<HindiMainScreen> {
                       ),
                     ),
                     Text(
-                      'Online practice sessions',
+                      'Online live sessions',
+
                       style: GoogleFonts.poppins(
                         color: secondary,
                         fontSize: 10,
@@ -939,7 +1481,7 @@ class _HindiMainScreenState extends State<HindiMainScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Hindi Learning Path',
+                'Hindi Study Material',
                 style: GoogleFonts.poppins(
                   color: text,
                   fontSize: 18,
@@ -989,12 +1531,10 @@ class _HindiMainScreenState extends State<HindiMainScreen> {
     required IconData icon,
     required bool locked,
     required Widget destination,
+    Color levelColor = AppColors.teal, // 🪜 level colour
+    Color levelInk = AppColors.teal, // readable text colour of the level
   }) {
-    final accent = locked
-        ? secondary
-        : number == 7
-        ? AppColors.yellow
-        : AppColors.teal;
+    final accent = locked ? secondary : levelInk;
 
     return Material(
       color: Colors.transparent,
@@ -1006,7 +1546,7 @@ class _HindiMainScreenState extends State<HindiMainScreen> {
             color: surface,
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color: locked ? border : AppColors.teal.withValues(alpha: 0.23),
+              color: locked ? border : levelColor.withValues(alpha: 0.35),
             ),
             boxShadow: [
               BoxShadow(
@@ -1083,13 +1623,13 @@ class _HindiMainScreenState extends State<HindiMainScreen> {
                                 vertical: 2.5,
                               ),
                               decoration: BoxDecoration(
-                                color: AppColors.teal.withValues(alpha: 0.10),
+                                color: levelColor.withValues(alpha: 0.12),
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: Text(
                                 'START',
                                 style: GoogleFonts.poppins(
-                                  color: AppColors.teal,
+                                  color: levelInk,
                                   fontSize: 6.8,
                                   fontWeight: FontWeight.w800,
                                 ),
@@ -1116,7 +1656,7 @@ class _HindiMainScreenState extends State<HindiMainScreen> {
                               padding: const EdgeInsets.only(right: 4),
                               child: Icon(
                                 Icons.check_circle_outline_rounded,
-                                color: AppColors.teal,
+                                color: levelInk,
                                 size: 12,
                               ),
                             ),
@@ -1128,7 +1668,7 @@ class _HindiMainScreenState extends State<HindiMainScreen> {
                               style: GoogleFonts.poppins(
                                 color: locked
                                     ? secondary.withValues(alpha: 0.82)
-                                    : AppColors.teal,
+                                    : levelInk,
                                 fontSize: 9.5,
                                 fontWeight: locked
                                     ? FontWeight.w500

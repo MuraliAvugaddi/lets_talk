@@ -1,3 +1,5 @@
+import 'package:lets_talk/Screens/widgets/admin_material_section.dart';
+import 'package:lets_talk/services/material_store.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -15,6 +17,7 @@ class EnglishStage7Screen extends StatefulWidget {
 class _EnglishStage7ScreenState extends State<EnglishStage7Screen> {
   // Pull-to-refresh handler for the screen view
   Future<void> _onRefresh() async {
+    await MaterialStore.syncStage('English', 'stage7', force: true);
     await Future.delayed(const Duration(milliseconds: 600));
     if (mounted) setState(() {});
   }
@@ -96,8 +99,8 @@ class _EnglishStage7ScreenState extends State<EnglishStage7Screen> {
                                     ),
                                   ),
                                   const SizedBox(height: 2),
-                                  Text(
-                                    'Stage 7 • Coming Soon',
+                                  Obx(() => Text(
+                                    MaterialStore.itemsFor('English', 'stage7').isEmpty ? 'Stage 7 • Coming Soon' : 'Stage 7 • ${MaterialStore.itemsFor('English', 'stage7').length} lessons',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: GoogleFonts.poppins(
@@ -107,7 +110,7 @@ class _EnglishStage7ScreenState extends State<EnglishStage7Screen> {
                                       fontSize: 9.5,
                                       fontWeight: FontWeight.w500,
                                     ),
-                                  ),
+                                  )),
                                 ],
                               ),
                             ),
@@ -162,15 +165,15 @@ class _EnglishStage7ScreenState extends State<EnglishStage7Screen> {
                                   color: Colors.white.withValues(alpha: 0.10),
                                 ),
                               ),
-                              child: Text(
-                                'Upcoming',
+                              child: Obx(() => Text(
+                                MaterialStore.itemsFor('English', 'stage7').isEmpty ? 'Upcoming' : '${MaterialStore.itemsFor('English', 'stage7').length} days',
                                 textAlign: TextAlign.center,
                                 style: GoogleFonts.poppins(
                                   color: Colors.white.withValues(alpha: 0.82),
                                   fontSize: 8.5,
                                   fontWeight: FontWeight.w600,
                                 ),
-                              ),
+                              )),
                             ),
                           ],
                         ),
@@ -197,17 +200,27 @@ class _EnglishStage7ScreenState extends State<EnglishStage7Screen> {
                       SliverPadding(
                         padding: const EdgeInsets.fromLTRB(14, 6, 14, 0),
                         sliver: SliverToBoxAdapter(
-                          child: _CourseHero(
+                          child: Obx(() => _CourseHero(
                             isDark: isDark,
                             title: 'Your learning library',
                             subtitle:
-                                'Stage 7 materials are currently being prepared and will be available soon.',
-                          ),
+                                MaterialStore.itemsFor('English', 'stage7').isEmpty ? 'Stage 7 materials are currently being prepared and will be available soon.' : 'New lessons from your institute — they download once and open without internet.',
+                          )),
+                        ),
+                      ),
+                      // 📥 new / updated PDFs from the admin (saved offline on the phone)
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(14, 0, 14, 0),
+                        sliver: SliverToBoxAdapter(
+                          child: AdminMaterialSection(language: 'English', stage: 'stage7', comingSoonStage: true),
                         ),
                       ),
                       SliverFillRemaining(
                         hasScrollBody: false,
-                        child: Padding(
+                        child: MaterialComingSoon(
+                          language: 'English',
+                          stage: 'stage7',
+                          child: Padding(
                           padding: const EdgeInsets.all(32.0),
                           child: Center(
                             child: Column(
@@ -253,6 +266,7 @@ class _EnglishStage7ScreenState extends State<EnglishStage7Screen> {
                           ),
                         ),
                       ),
+),
                     ],
                   ),
                 ),

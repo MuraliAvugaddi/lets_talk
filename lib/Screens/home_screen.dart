@@ -14,6 +14,7 @@ import 'package:lets_talk/Screens/app_colors.dart';
 import 'package:lets_talk/services/app_update_checker.dart';
 import 'package:lets_talk/services/class_reminder.dart';
 import 'package:lets_talk/services/stage_access.dart';
+import 'package:lets_talk/services/material_store.dart';
 
 // ============================================================
 // ENGLISH STAGE SCREENS
@@ -147,11 +148,16 @@ class _LearnScreenState extends State<LearnScreen> with WidgetsBindingObserver {
       setState(() {});
       _showPromoPopup();
     }
+    // 📚 new / updated study material from the admin → saved on the phone
+    MaterialStore.syncForUser(authController.userData);
   }
 
   // 🎬 Admin poster / reel popup (once per app open, X closes it)
   void _showPromoPopup() {
-    final rawMode = authController.userData['mode']?.toString().toLowerCase().trim();
+    final rawMode = authController.userData['mode']
+        ?.toString()
+        .toLowerCase()
+        .trim();
     final String userMode = (rawMode == 'offline') ? 'offline' : 'online';
     PromoController.to.showIfNeeded(context, mode: userMode);
   }
@@ -357,7 +363,10 @@ class _LearnScreenState extends State<LearnScreen> with WidgetsBindingObserver {
               return Container(
                 width: double.infinity,
                 margin: const EdgeInsets.fromLTRB(14, 6, 14, 0),
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 7,
+                ),
                 decoration: BoxDecoration(
                   color: AppColors.error10,
                   borderRadius: BorderRadius.circular(10),
@@ -598,12 +607,15 @@ class _LearnScreenState extends State<LearnScreen> with WidgetsBindingObserver {
     final classMode = ClassModeController.to;
     // 🌧 Rain day: offline students get the online class buttons too
     //    admin may move only some stages online → only those stages show
-    final bool rainForMe = !isOnlineStudent && classMode.rainCoversAny(authController.userData['englishAccess']);
+    final bool rainForMe =
+        !isOnlineStudent &&
+        classMode.rainCoversAny(authController.userData['englishAccess']);
     final bool showOnlineClasses = isOnlineStudent || rainForMe;
 
     final int unlocked = _unlockedStages();
     final int progressPercent = ((unlocked / 7) * 100).round();
 
+    // 📚 7 stages
     final List<Map<String, dynamic>> stagesData = [
       {
         'title': 'Stage 1 – Foundation',
@@ -663,55 +675,66 @@ class _LearnScreenState extends State<LearnScreen> with WidgetsBindingObserver {
       },
     ];
 
-    final List<Map<String, dynamic>> onlineClassesData = [
-      {
-        'label': 'Stage 1',
-        'stageNum': 1,
-        'dest': const EnglishOnlineStage1Screen(),
-        'isLocked': _isLiveLocked('stage1'),
-      },
-      {
-        'label': 'Stage 2',
-        'stageNum': 2,
-        'dest': const EnglishOnlineStage2Screen(),
-        'isLocked': _isLiveLocked('stage2'),
-      },
-      {
-        'label': 'Stage 3',
-        'stageNum': 3,
-        'dest': const EnglishOnlineStage3Screen(),
-        'isLocked': _isLiveLocked('stage3'),
-      },
-      {
-        'label': 'Stage 4',
-        'stageNum': 4,
-        'dest': const EnglishOnlineStage4Screen(),
-        'isLocked': _isLiveLocked('stage4'),
-      },
-      {
-        'label': 'Stage 5',
-        'stageNum': 5,
-        'dest': const EnglishOnlineStage5Screen(),
-        'isLocked': _isLiveLocked('stage5'),
-      },
-      {
-        'label': 'Stage 6',
-        'stageNum': 6,
-        'dest': const EnglishOnlineStage6Screen(),
-        'isLocked': _isLiveLocked('stage6'),
-      },
-      {
-        'label': 'Stage 7',
-        'stageNum': 7,
-        'dest': const EnglishOnlineStage7Screen(),
-        'isLocked': _isLiveLocked('stage7'),
-      },
-    ]
-        // offline student on an "online day": only the stages the admin moved online
-        .where((e) => isOnlineStudent || classMode.rainCovers('stage${e['stageNum']}'))
-        // 🎓 finished stage → no "join class" (its material stays open below)
-        .where((e) => !StageAccess.finished(authController.userData, 'English', 'stage${e['stageNum']}'))
-        .toList();
+    final List<Map<String, dynamic>> onlineClassesData =
+        [
+              {
+                'label': 'Stage 1',
+                'stageNum': 1,
+                'dest': const EnglishOnlineStage1Screen(),
+                'isLocked': _isLiveLocked('stage1'),
+              },
+              {
+                'label': 'Stage 2',
+                'stageNum': 2,
+                'dest': const EnglishOnlineStage2Screen(),
+                'isLocked': _isLiveLocked('stage2'),
+              },
+              {
+                'label': 'Stage 3',
+                'stageNum': 3,
+                'dest': const EnglishOnlineStage3Screen(),
+                'isLocked': _isLiveLocked('stage3'),
+              },
+              {
+                'label': 'Stage 4',
+                'stageNum': 4,
+                'dest': const EnglishOnlineStage4Screen(),
+                'isLocked': _isLiveLocked('stage4'),
+              },
+              {
+                'label': 'Stage 5',
+                'stageNum': 5,
+                'dest': const EnglishOnlineStage5Screen(),
+                'isLocked': _isLiveLocked('stage5'),
+              },
+              {
+                'label': 'Stage 6',
+                'stageNum': 6,
+                'dest': const EnglishOnlineStage6Screen(),
+                'isLocked': _isLiveLocked('stage6'),
+              },
+              {
+                'label': 'Stage 7',
+                'stageNum': 7,
+                'dest': const EnglishOnlineStage7Screen(),
+                'isLocked': _isLiveLocked('stage7'),
+              },
+            ]
+            // offline student on an "online day": only the stages the admin moved online
+            .where(
+              (e) =>
+                  isOnlineStudent ||
+                  classMode.rainCovers('stage${e['stageNum']}'),
+            )
+            // 🎓 finished stage → no "join class" (its material stays open below)
+            .where(
+              (e) => !StageAccess.finished(
+                authController.userData,
+                'English',
+                'stage${e['stageNum']}',
+              ),
+            )
+            .toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -761,7 +784,7 @@ class _LearnScreenState extends State<LearnScreen> with WidgetsBindingObserver {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'English Learning Path',
+                    'English Study Material',
                     style: GoogleFonts.poppins(
                       color: text,
                       fontSize: 17,
@@ -803,9 +826,10 @@ class _LearnScreenState extends State<LearnScreen> with WidgetsBindingObserver {
 
         const SizedBox(height: 10),
 
+        // 📚 7 stages
         ...stagesData.map(
           (stage) => Padding(
-            padding: const EdgeInsets.only(bottom: 9),
+            padding: const EdgeInsets.only(bottom: 10),
             child: _buildStageCard(
               context: context,
               isDark: isDark,
@@ -830,16 +854,27 @@ class _LearnScreenState extends State<LearnScreen> with WidgetsBindingObserver {
   Widget _buildAssemblyCard() {
     final cm = ClassModeController.to;
     return GestureDetector(
-      onTap: () => Get.to(() => AssemblyJoinScreen(title: cm.assemblyTitle, startTime: cm.assemblyTime)),
+      onTap: () => Get.to(
+        () => AssemblyJoinScreen(
+          title: cm.assemblyTitle,
+          startTime: cm.assemblyTime,
+        ),
+      ),
       child: Container(
         width: double.infinity,
         margin: const EdgeInsets.only(bottom: 14),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(colors: [Color(0xFF7B2FF7), Color(0xFFD6336C)]),
+          gradient: const LinearGradient(
+            colors: [Color(0xFF7B2FF7), Color(0xFFD6336C)],
+          ),
           borderRadius: BorderRadius.circular(18),
           boxShadow: [
-            BoxShadow(color: const Color(0xFFD6336C).withValues(alpha: 0.25), blurRadius: 14, offset: const Offset(0, 5)),
+            BoxShadow(
+              color: const Color(0xFFD6336C).withValues(alpha: 0.25),
+              blurRadius: 14,
+              offset: const Offset(0, 5),
+            ),
           ],
         ),
         child: Row(
@@ -847,31 +882,56 @@ class _LearnScreenState extends State<LearnScreen> with WidgetsBindingObserver {
             Container(
               width: 44,
               height: 44,
-              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(13)),
-              child: const Icon(Icons.record_voice_over_rounded, color: Colors.white, size: 22),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.18),
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: const Icon(
+                Icons.record_voice_over_rounded,
+                color: Colors.white,
+                size: 22,
+              ),
             ),
             const SizedBox(width: 11),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(cm.assemblyTitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.poppins(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w800)),
+                  Text(
+                    cm.assemblyTitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.poppins(
+                      color: Colors.white,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
                   Text(
                     'Today ${cm.assemblyTime.isNotEmpty ? 'at ${cm.assemblyTime} ' : ''}• all students join one class',
                     maxLines: 2,
-                    style: GoogleFonts.poppins(color: Colors.white.withValues(alpha: 0.85), fontSize: 10),
+                    style: GoogleFonts.poppins(
+                      color: Colors.white.withValues(alpha: 0.85),
+                      fontSize: 10,
+                    ),
                   ),
                 ],
               ),
             ),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
-              child: Text('Join',
-                  style: GoogleFonts.poppins(color: const Color(0xFF7B2FF7), fontSize: 12, fontWeight: FontWeight.w800)),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                'Join',
+                style: GoogleFonts.poppins(
+                  color: const Color(0xFF7B2FF7),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
             ),
           ],
         ),
@@ -897,7 +957,12 @@ class _LearnScreenState extends State<LearnScreen> with WidgetsBindingObserver {
           Expanded(
             child: Text(
               '${ClassModeController.to.onlineReason.isNotEmpty ? '${ClassModeController.to.onlineReason} • ' : ''}${ClassModeController.to.rainStagesText.isNotEmpty ? '${ClassModeController.to.rainStagesText}: ' : ''}Today your class is ONLINE. Join from "Interactive Classes" at your usual time — your trainer teaches there.',
-              style: GoogleFonts.poppins(color: AppColors.blue, fontSize: 10.5, fontWeight: FontWeight.w600, height: 1.35),
+              style: GoogleFonts.poppins(
+                color: AppColors.blue,
+                fontSize: 10.5,
+                fontWeight: FontWeight.w600,
+                height: 1.35,
+              ),
             ),
           ),
         ],
@@ -913,79 +978,85 @@ class _LearnScreenState extends State<LearnScreen> with WidgetsBindingObserver {
     required Color secondary,
   }) {
     return GestureDetector(
-      onTap: () => _showFullNotice(text: text, secondary: secondary, surface: surface),
+      onTap: () =>
+          _showFullNotice(text: text, secondary: secondary, surface: surface),
       child: Container(
-      width: double.infinity,
-      margin: const EdgeInsets.only(bottom: 14),
-      padding: const EdgeInsets.fromLTRB(12, 11, 10, 11),
-      decoration: BoxDecoration(
-        color: surface,
-        borderRadius: BorderRadius.circular(17),
-        border: Border.all(color: AppColors.yellow.withValues(alpha: 0.42)),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.yellow.withValues(alpha: 0.07),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: AppColors.yellow.withValues(alpha: 0.13),
-              borderRadius: BorderRadius.circular(12),
+        width: double.infinity,
+        margin: const EdgeInsets.only(bottom: 14),
+        padding: const EdgeInsets.fromLTRB(12, 11, 10, 11),
+        decoration: BoxDecoration(
+          color: surface,
+          borderRadius: BorderRadius.circular(17),
+          border: Border.all(color: AppColors.yellow.withValues(alpha: 0.42)),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.yellow.withValues(alpha: 0.07),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
             ),
-            child: const Icon(
-              Icons.campaign_rounded,
-              color: AppColors.yellow,
-              size: 19,
+          ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: AppColors.yellow.withValues(alpha: 0.13),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(
+                Icons.campaign_rounded,
+                color: AppColors.yellow,
+                size: 19,
+              ),
             ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Notice from Manager',
-                  style: GoogleFonts.poppins(
-                    color: AppColors.yellow,
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w700,
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Notice from Manager',
+                    style: GoogleFonts.poppins(
+                      color: AppColors.yellow,
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 1),
-                Text(
-                  authController.adminMessage.value ?? '',
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.poppins(
-                    color: secondary,
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w500,
+                  const SizedBox(height: 1),
+                  Text(
+                    authController.adminMessage.value ?? '',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.poppins(
+                      color: secondary,
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          IconButton(
-            visualDensity: VisualDensity.compact,
-            splashRadius: 18,
-            onPressed: authController.dismissNotice, // stays closed until a NEW notice is posted
-            icon: Icon(Icons.close_rounded, color: secondary, size: 18),
-          ),
-        ],
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              splashRadius: 18,
+              onPressed: authController
+                  .dismissNotice, // stays closed until a NEW notice is posted
+              icon: Icon(Icons.close_rounded, color: secondary, size: 18),
+            ),
+          ],
+        ),
       ),
-    ),
     );
   }
 
   /// Tap the notice → read the whole message
-  void _showFullNotice({required Color text, required Color secondary, required Color surface}) {
+  void _showFullNotice({
+    required Color text,
+    required Color secondary,
+    required Color surface,
+  }) {
     final msg = authController.adminMessage.value ?? '';
     if (msg.isEmpty) return;
     Get.dialog(
@@ -1008,18 +1079,37 @@ class _LearnScreenState extends State<LearnScreen> with WidgetsBindingObserver {
                       color: AppColors.yellow.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Icon(Icons.campaign_rounded, color: AppColors.yellow, size: 20),
+                    child: const Icon(
+                      Icons.campaign_rounded,
+                      color: AppColors.yellow,
+                      size: 20,
+                    ),
                   ),
                   const SizedBox(width: 10),
-                  Text('Notice from Manager',
-                      style: GoogleFonts.poppins(color: text, fontSize: 15, fontWeight: FontWeight.w700)),
+                  Text(
+                    'Notice from Manager',
+                    style: GoogleFonts.poppins(
+                      color: text,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 14),
               ConstrainedBox(
-                constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.5),
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.of(context).size.height * 0.5,
+                ),
                 child: SingleChildScrollView(
-                  child: Text(msg, style: GoogleFonts.poppins(color: text, fontSize: 13, height: 1.5)),
+                  child: Text(
+                    msg,
+                    style: GoogleFonts.poppins(
+                      color: text,
+                      fontSize: 13,
+                      height: 1.5,
+                    ),
+                  ),
                 ),
               ),
               const SizedBox(height: 8),
@@ -1027,7 +1117,13 @@ class _LearnScreenState extends State<LearnScreen> with WidgetsBindingObserver {
                 alignment: Alignment.centerRight,
                 child: TextButton(
                   onPressed: () => Get.back(),
-                  child: Text('OK', style: GoogleFonts.poppins(color: AppColors.navy, fontWeight: FontWeight.w700)),
+                  child: Text(
+                    'OK',
+                    style: GoogleFonts.poppins(
+                      color: AppColors.navy,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -1067,19 +1163,29 @@ class _LearnScreenState extends State<LearnScreen> with WidgetsBindingObserver {
         children: [
           Row(
             children: [
+              // 🖼 Let's Speak logo (was the ✨ stars icon)
               Container(
-                width: 46,
-                height: 46,
+                width: 48,
+                height: 48,
+                padding: const EdgeInsets.all(2),
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [AppColors.deepNavy, AppColors.navy],
-                  ),
+                  color: Colors.white,
                   borderRadius: BorderRadius.circular(15),
+                  border: Border.all(
+                    color: AppColors.navy.withValues(alpha: 0.12),
+                  ),
                 ),
-                child: const Icon(
-                  Icons.auto_awesome_rounded,
-                  color: AppColors.yellow,
-                  size: 23,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(13),
+                  child: Image.asset(
+                    "assets/images/let'sspeak new logo with sir photo.png",
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, __, ___) => const Icon(
+                      Icons.auto_awesome_rounded,
+                      color: AppColors.navy,
+                      size: 23,
+                    ),
+                  ),
                 ),
               ),
               const SizedBox(width: 11),
@@ -1196,7 +1302,7 @@ class _LearnScreenState extends State<LearnScreen> with WidgetsBindingObserver {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Interactive Classes',
+                      'Select your stage & Join👇',
                       style: GoogleFonts.poppins(
                         color: isDark ? AppColors.darkText : AppColors.text,
                         fontSize: 13.5,
@@ -1204,7 +1310,7 @@ class _LearnScreenState extends State<LearnScreen> with WidgetsBindingObserver {
                       ),
                     ),
                     Text(
-                      'Join your online learning stages',
+                      'Online live sessions',
                       style: GoogleFonts.poppins(
                         color: secondary,
                         fontSize: 8.8,
@@ -1217,7 +1323,9 @@ class _LearnScreenState extends State<LearnScreen> with WidgetsBindingObserver {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
                 decoration: BoxDecoration(
-                  color: AppColors.yellow.withValues(alpha: isDark ? 0.18 : 0.13),
+                  color: AppColors.yellow.withValues(
+                    alpha: isDark ? 0.18 : 0.13,
+                  ),
                   borderRadius: BorderRadius.circular(9),
                 ),
                 child: Text(
@@ -1359,13 +1467,17 @@ class _LearnScreenState extends State<LearnScreen> with WidgetsBindingObserver {
     required Widget destination,
     required bool isLocked,
   }) {
+    // 🎨 poster colours: stage 1–2 teal, 3–4 yellow, 5–7 blue
+    final Color accent = _stageColor(stageNum);
+    final Color ink = _stageInk(stageNum, isDark);
+
     final Color iconBackground = isLocked
         ? (isDark ? AppColors.darkSurface2 : AppColors.surfaceSoft)
-        : AppColors.teal.withValues(alpha: 0.08);
+        : accent.withValues(alpha: 0.10);
 
     final Color iconBorder = isLocked
         ? (isDark ? AppColors.darkBorder : AppColors.border)
-        : AppColors.teal.withValues(alpha: 0.30);
+        : accent.withValues(alpha: 0.35);
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -1382,7 +1494,7 @@ class _LearnScreenState extends State<LearnScreen> with WidgetsBindingObserver {
           border: Border.all(
             color: isLocked
                 ? border.withValues(alpha: 0.85)
-                : AppColors.teal.withValues(alpha: 0.24),
+                : accent.withValues(alpha: 0.35),
           ),
           boxShadow: [
             BoxShadow(
@@ -1408,7 +1520,7 @@ class _LearnScreenState extends State<LearnScreen> with WidgetsBindingObserver {
                   Text(
                     stageNum.toString().padLeft(2, '0'),
                     style: GoogleFonts.poppins(
-                      color: isLocked ? secondary : AppColors.teal,
+                      color: isLocked ? secondary : ink,
                       fontSize: 8,
                       fontWeight: FontWeight.w700,
                     ),
@@ -1416,7 +1528,7 @@ class _LearnScreenState extends State<LearnScreen> with WidgetsBindingObserver {
                   const SizedBox(height: 1),
                   Icon(
                     _stageIcon(stageNum),
-                    color: isLocked ? secondary : AppColors.teal,
+                    color: isLocked ? secondary : ink,
                     size: 17,
                   ),
                 ],
@@ -1450,13 +1562,13 @@ class _LearnScreenState extends State<LearnScreen> with WidgetsBindingObserver {
                             vertical: 2,
                           ),
                           decoration: BoxDecoration(
-                            color: AppColors.teal.withValues(alpha: 0.10),
+                            color: accent.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(5),
                           ),
                           child: Text(
                             'START',
                             style: GoogleFonts.poppins(
-                              color: AppColors.teal,
+                              color: ink,
                               fontSize: 6.5,
                               fontWeight: FontWeight.w800,
                             ),
@@ -1483,7 +1595,7 @@ class _LearnScreenState extends State<LearnScreen> with WidgetsBindingObserver {
                         isLocked
                             ? Icons.lock_outline_rounded
                             : Icons.check_circle_outline_rounded,
-                        color: isLocked ? secondary : AppColors.teal,
+                        color: isLocked ? secondary : ink,
                         size: 11,
                       ),
                       const SizedBox(width: 4),
@@ -1493,7 +1605,7 @@ class _LearnScreenState extends State<LearnScreen> with WidgetsBindingObserver {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.poppins(
-                            color: isLocked ? secondary : AppColors.teal,
+                            color: isLocked ? secondary : ink,
                             fontSize: 8.3,
                             fontWeight: FontWeight.w500,
                           ),
@@ -1525,6 +1637,26 @@ class _LearnScreenState extends State<LearnScreen> with WidgetsBindingObserver {
       ),
     );
   }
+
+  // 🎨 colours from the "7 stages towards mastery" poster
+  static const Color _posterTeal = Color(0xFF3A939B); // stage 1–2
+  static const Color _posterTealText = Color(0xFF2FA79B);
+  static const Color _posterYellow = Color(0xFFF8C032); // stage 3–4
+  static const Color _posterYellowText = Color(0xFFD6A420);
+  static const Color _posterBlue = Color(0xFF12509A); // stage 5–7
+
+  Color _stageColor(int stageNum) => stageNum <= 2
+      ? _posterTeal
+      : stageNum <= 4
+      ? _posterYellow
+      : _posterBlue;
+
+  /// readable text colour (yellow text is darker so it shows on white)
+  Color _stageInk(int stageNum, bool isDark) => stageNum <= 2
+      ? _posterTealText
+      : stageNum <= 4
+      ? (isDark ? _posterYellow : _posterYellowText)
+      : (isDark ? AppColors.periwinkle : _posterBlue);
 
   IconData _stageIcon(int stageNum) {
     switch (stageNum) {

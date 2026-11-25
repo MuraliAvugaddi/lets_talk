@@ -387,6 +387,10 @@ class _FloatingAudioPiPWidgetState extends State<FloatingAudioPiPWidget> {
                 String line = speaker != null
                     ? "🗣️ ${speaker.name} is speaking"
                     : "Audio connected";
+                // 📶 my internet is weak → tell the student (also while minimized)
+                final q = call.myQuality;
+                final bool weak = q == NetQuality.poor || q == NetQuality.lost;
+                if (weak) line = "📶 Your internet is weak — voice may break";
                 if (flags.current == userId) {
                   line = "🎤 Your turn to practice!";
                 } else if (flags.current.isNotEmpty) {
@@ -453,7 +457,7 @@ class _FloatingAudioPiPWidgetState extends State<FloatingAudioPiPWidget> {
                       child: Text(
                         line,
                         style: GoogleFonts.poppins(
-                          color: overlayText,
+                          color: weak ? AppColors.error : overlayText,
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
                         ),
@@ -554,6 +558,15 @@ class ClassSwitcher {
 
   static bool isSwitching(Call call) => identical(call, _switchingFrom);
 
+  /// "Section A" (English section merge) or "Stage 1" (Hindi stage merge)
+  static String label(String into) {
+    final u = into.toUpperCase().trim();
+    if (u.startsWith('STAGE')) return 'Stage ${u.replaceAll(RegExp(r'[^0-9]'), '')}';
+    return 'Section $u';
+  }
+
+  static String _norm(Object? v) => (v ?? '').toString().toLowerCase().replaceAll(' ', '');
+
   static String get _ownSection {
     try {
       final u = Get.find<AuthController>().userData;
@@ -565,7 +578,10 @@ class ClassSwitcher {
 
   static bool get _applies {
     final r = _ref;
-    if (r == null || r.type != 'class' || r.language.toLowerCase() != 'english') return false;
+    if (r == null || r.type != 'class') return false;
+    final lang = r.language.toLowerCase();
+    if (lang == 'hindi') return true; // 🔀 Hindi: admin can merge stages (Stage 2 → Stage 1)
+    if (lang != 'english') return false;
     try {
       final mode = (Get.find<AuthController>().userData['mode'] ?? 'online').toString().toLowerCase();
       if (mode != 'online') return false; // offline: no sections
@@ -625,11 +641,28 @@ class ClassSwitcher {
   static bool _sameStage(dynamic data) {
     final r = _ref;
     if (r == null || data is! Map) return false;
-    return (data['stage'] ?? '').toString().toLowerCase().replaceAll(' ', '') ==
-        r.stage.toLowerCase().replaceAll(' ', '');
+    final lang = _norm(data['language']);
+    if (lang.isNotEmpty && lang != _norm(r.language)) return false;
+    return _norm(data['stage']) == _norm(r.stage);
   }
 
   static void _onMerge(dynamic data) {
+    final r = _ref;
+    if (r == null || data is! Map) return;
+    // 🔀 Hindi stage merge: { language: Hindi, hostStage, guestStages: [...] }
+    if (_norm(data['language']) == 'hindi') {
+      if (_norm(r.language) != 'hindi') return;
+      final my = _norm(r.stage);
+      final host = _norm(data['hostStage']);
+      final guests = (data['guestStages'] is List ? data['guestStages'] as List : const [])
+          .map(_norm)
+          .toList();
+      if (my != host && !guests.contains(my)) return; // not my stage
+      _debounce?.cancel();
+      _debounce = Timer(Duration(milliseconds: 300 + _rnd.nextInt(1500)), check);
+      return;
+    }
+    if (_norm(r.language) != 'english') return;
     if (!_sameStage(data)) return;
     final own = _ownSection;
     final host = (data['hostSection'] ?? '').toString().toUpperCase();
@@ -757,10 +790,10 @@ class ClassSwitcher {
       if (moved) {
         HapticFeedback.mediumImpact();
         Get.snackbar(
-          into.isNotEmpty ? "Moved to Section $into's class" : "Back in your own class",
+          into.isNotEmpty ? "Moved to ${label(into)}'s class" : "Back in your own class",
           into.isNotEmpty
-              ? "Your trainer is away today, so Section ${_ownSection} joins Section $into. Your attendance still counts for Section ${_ownSection}."
-              : "Section ${_ownSection}'s trainer is back. You're in your own class again.",
+              ? "Your trainer is away today, so you join ${label(into)}'s class. Your attendance still counts for your own class."
+              : "Your trainer is back. You're in your own class again.",
           backgroundColor: AppColors.navy,
           colorText: Colors.white,
           icon: const Icon(Icons.merge_type_rounded, color: Colors.white),
@@ -773,7 +806,7 @@ class ClassSwitcher {
       debugPrint("Class switch error: $e");
       Get.snackbar(
         "Please join again",
-        "Your class changed (section merge). Open your stage and tap Join.",
+        "Your class changed (class merge). Open your stage and tap Join.",
         backgroundColor: AppColors.error,
         colorText: Colors.white,
         snackPosition: SnackPosition.BOTTOM,
@@ -987,8 +1020,8 @@ class _LiveSessionWidgetState extends State<LiveSessionWidget> {
       );
       if (status.mergedInto.isNotEmpty) {
         Get.snackbar(
-          "Today you're in Section ${status.mergedInto}'s class",
-          "Your trainer is away, so your section joins Section ${status.mergedInto}. Attendance still counts for your own section.",
+          "Today you're in ${ClassSwitcher.label(status.mergedInto)}'s class",
+          "Your trainer is away, so you join ${ClassSwitcher.label(status.mergedInto)}'s class. Attendance still counts for your own class.",
           backgroundColor: AppColors.navy,
           colorText: Colors.white,
           icon: const Icon(Icons.merge_type_rounded, color: Colors.white),
@@ -1065,8 +1098,8 @@ class _LiveSessionWidgetState extends State<LiveSessionWidget> {
         ),
         content: Text(
           _ownSlot != null
-              ? "${_mergedInto.isNotEmpty ? "Today your section joins Section $_mergedInto's class. Its trainer" : "Your trainer"} hasn't started the class yet.\nYour class time is ${_ownSlot!.shortLabel}. Please join then."
-              : "${_mergedInto.isNotEmpty ? "Today your section joins Section $_mergedInto's class. Its trainer" : "Your trainer"} hasn't started the class yet. Please try again when the class starts.",
+              ? "${_mergedInto.isNotEmpty ? "Today you join ${ClassSwitcher.label(_mergedInto)}'s class. Its trainer" : "Your trainer"} hasn't started the class yet.\nYour class time is ${_ownSlot!.shortLabel}. Please join then."
+              : "${_mergedInto.isNotEmpty ? "Today you join ${ClassSwitcher.label(_mergedInto)}'s class. Its trainer" : "Your trainer"} hasn't started the class yet. Please try again when the class starts.",
           style: GoogleFonts.poppins(color: textMuted, fontSize: 13, height: 1.45),
         ),
         actions: [
@@ -2010,7 +2043,15 @@ class _StudentAudioRoomScreenState extends State<StudentAudioRoomScreen>
                 return a.name.toLowerCase().compareTo(b.name.toLowerCase());
               });
 
-            return SafeArea(
+            return LayoutBuilder(
+              builder: (context, box) {
+                // 🪟 small floating window (or switching to / from it): the screen is
+                // only ~180×70 px for a moment → show nothing instead of the full
+                // classroom (that caused "RenderFlex overflowed" on minimize / back)
+                if (box.maxHeight < 260 || box.maxWidth < 220) {
+                  return const SizedBox.shrink();
+                }
+                return SafeArea(
               top: false,
               child: Center(
                 child: ConstrainedBox(
@@ -2022,14 +2063,14 @@ class _StudentAudioRoomScreenState extends State<StudentAudioRoomScreen>
                         if (ClassSwitcher.waitingForOwnClass.value) {
                           return _banner(
                             Icons.hourglass_top_rounded,
-                            "Your section is unmerged. You'll move to your own class as soon as your trainer starts it.",
+                            "Your class is unmerged. You'll move to your own class as soon as your trainer starts it.",
                             AppColors.warning,
                           );
                         }
                         if (into == null || into.isEmpty) return const SizedBox.shrink();
                         return _banner(
                           Icons.merge_type_rounded,
-                          "Section merge: you're in Section $into's class today. Attendance counts for your own section.",
+                          "Class merge: you're in ${ClassSwitcher.label(into)}'s class today. Attendance counts for your own class.",
                           AppColors.navy,
                         );
                       }),
@@ -2100,6 +2141,8 @@ class _StudentAudioRoomScreenState extends State<StudentAudioRoomScreen>
                   ),
                 ),
               ),
+            );
+              },
             );
           },
         ),

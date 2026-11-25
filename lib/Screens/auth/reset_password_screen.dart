@@ -119,7 +119,7 @@ class ResetPasswordScreen extends GetView<AuthController> {
                             const SizedBox(width: 7),
 
                             Text(
-                              "Let's Speak",
+                              "Let's Speak With Surendra",
                               style: GoogleFonts.poppins(
                                 color: navy,
                                 fontSize: 12,

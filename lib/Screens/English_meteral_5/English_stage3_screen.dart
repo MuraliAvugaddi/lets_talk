@@ -1,4 +1,6 @@
 import 'dart:io';
+import 'package:lets_talk/Screens/widgets/admin_material_section.dart';
+import 'package:lets_talk/services/material_store.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_pdfview/flutter_pdfview.dart';
@@ -18,6 +20,7 @@ class EnglishStage3Screen extends StatefulWidget {
 class _EnglishStage3ScreenState extends State<EnglishStage3Screen> {
   // Pull-to-refresh handler for the screen view
   Future<void> _onRefresh() async {
+    await MaterialStore.syncStage('English', 'stage3', force: true);
     await Future.delayed(const Duration(milliseconds: 600));
     if (mounted) setState(() {});
   }
@@ -436,6 +439,13 @@ class _EnglishStage3ScreenState extends State<EnglishStage3Screen> {
                           ),
                         ),
                       ),
+                      // 📥 new / updated PDFs from the admin (saved offline on the phone)
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(14, 0, 14, 0),
+                        sliver: SliverToBoxAdapter(
+                          child: AdminMaterialSection(language: 'English', stage: 'stage3'),
+                        ),
+                      ),
                       SliverPadding(
                         padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
                         sliver: SliverToBoxAdapter(
@@ -507,10 +517,16 @@ class _EnglishStage3ScreenState extends State<EnglishStage3Screen> {
                               border: border,
                               onTap: () {
                                 if (isPdfAvailable) {
-                                  Get.to(
-                                    () => PdfViewerScreen(
-                                      title: '$day: $title',
-                                      assetPath: pdfPath,
+                                  openLessonPdf(
+                                    language: 'English',
+                                    stage: 'stage3',
+                                    dayLabel: day,
+                                    title: title,
+                                    fallback: () => Get.to(
+                                      () => PdfViewerScreen(
+                                        title: '$day: $title',
+                                        assetPath: pdfPath,
+                                      ),
                                     ),
                                   );
                                 } else {

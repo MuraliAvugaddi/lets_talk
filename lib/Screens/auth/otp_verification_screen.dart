@@ -114,7 +114,7 @@ class OtpVerificationScreen extends GetView<AuthController> {
                           ),
                           const SizedBox(width: 6),
                           Text(
-                            "LET'S SPEAK",
+                            "Let's Speak With Surendra",
                             style: GoogleFonts.poppins(
                               color: Colors.white,
                               fontSize: 10.5,

@@ -79,13 +79,19 @@ class WelcomeScreen extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 9),
-                        Text(
-                          "LET'S SPEAK",
-                          style: GoogleFonts.poppins(
-                            color: text,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.8,
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              "LET'S SPEAK WITH SURENDRA",
+                              maxLines: 1,
+                              style: GoogleFonts.poppins(
+                                color: text,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.8,
+                              ),
+                            ),
                           ),
                         ),
                       ],
@@ -98,7 +104,8 @@ class WelcomeScreen extends StatelessWidget {
                       height: logoSize,
                       padding: const EdgeInsets.all(5),
                       decoration: BoxDecoration(
-                        color: Colors.white, // logo has a white background → always white box
+                        color: Colors
+                            .white, // logo has a white background → always white box
                         borderRadius: BorderRadius.circular(28),
                         border: Border.all(color: border),
                         boxShadow: [
@@ -187,8 +194,8 @@ class WelcomeScreen extends StatelessWidget {
                         children: [
                           Expanded(
                             child: _benefit(
-                              icon: Icons.menu_book_rounded,
-                              title: 'Learn',
+                              icon: Icons.mic_none_rounded,
+                              title: 'Speak',
                               color: navy,
                               text: text,
                             ),
@@ -196,8 +203,8 @@ class WelcomeScreen extends StatelessWidget {
                           _divider(border),
                           Expanded(
                             child: _benefit(
-                              icon: Icons.mic_none_rounded,
-                              title: 'Speak',
+                              icon: Icons.auto_awesome_rounded,
+                              title: 'Shine',
                               color: teal,
                               text: text,
                             ),
@@ -205,8 +212,8 @@ class WelcomeScreen extends StatelessWidget {
                           _divider(border),
                           Expanded(
                             child: _benefit(
-                              icon: Icons.trending_up_rounded,
-                              title: 'Improve',
+                              icon: Icons.emoji_events_rounded,
+                              title: 'Succeed',
                               color: periwinkle,
                               text: text,
                             ),
@@ -286,7 +293,7 @@ class WelcomeScreen extends StatelessWidget {
                         _dot(teal),
                         const SizedBox(width: 7),
                         Text(
-                          'Learn • Speak • Grow',
+                          'Speak • Shine • Succeed',
                           style: GoogleFonts.poppins(
                             color: secondary,
                             fontSize: 9.5,

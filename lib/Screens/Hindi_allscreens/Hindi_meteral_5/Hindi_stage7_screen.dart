@@ -1,5 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:lets_talk/Screens/widgets/admin_material_section.dart';
+import 'package:lets_talk/services/material_store.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -21,6 +23,7 @@ class HindiStage7Screen extends StatefulWidget {
 class _HindiStage7ScreenState extends State<HindiStage7Screen> {
   // Pull-to-refresh handler for the entire screen view
   Future<void> _onRefresh() async {
+    await MaterialStore.syncStage('Hindi', 'stage7', force: true);
     await Future.delayed(const Duration(milliseconds: 600));
     if (mounted) setState(() {});
   }
@@ -168,15 +171,15 @@ class _HindiStage7ScreenState extends State<HindiStage7Screen> {
                                   color: Colors.white.withValues(alpha: 0.10),
                                 ),
                               ),
-                              child: Text(
-                                'Coming Soon',
+                              child: Obx(() => Text(
+                                MaterialStore.itemsFor('Hindi', 'stage7').isEmpty ? 'Coming Soon' : '${MaterialStore.itemsFor('Hindi', 'stage7').length} days',
                                 textAlign: TextAlign.center,
                                 style: GoogleFonts.poppins(
                                   color: Colors.white.withValues(alpha: 0.82),
                                   fontSize: 8.5,
                                   fontWeight: FontWeight.w600,
                                 ),
-                              ),
+                              )),
                             ),
                           ],
                         ),
@@ -206,17 +209,27 @@ class _HindiStage7ScreenState extends State<HindiStage7Screen> {
                       SliverPadding(
                         padding: const EdgeInsets.fromLTRB(14, 6, 14, 0),
                         sliver: SliverToBoxAdapter(
-                          child: _CourseHero(
+                          child: Obx(() => _CourseHero(
                             isDark: isDark,
                             title: 'Mastery Level Library',
                             subtitle:
-                                'Advanced curriculum materials for Stage 7 are currently under development.',
-                          ),
+                                MaterialStore.itemsFor('Hindi', 'stage7').isEmpty ? 'Advanced curriculum materials for Stage 7 are currently under development.' : 'New lessons from your institute — they download once and open without internet.',
+                          )),
+                        ),
+                      ),
+                      // 📥 new / updated PDFs from the admin (saved offline on the phone)
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(14, 0, 14, 0),
+                        sliver: SliverToBoxAdapter(
+                          child: AdminMaterialSection(language: 'Hindi', stage: 'stage7', comingSoonStage: true),
                         ),
                       ),
                       SliverFillRemaining(
                         hasScrollBody: false,
-                        child: Center(
+                        child: MaterialComingSoon(
+                          language: 'Hindi',
+                          stage: 'stage7',
+                          child: Center(
                           child: Padding(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 24,
@@ -269,6 +282,7 @@ class _HindiStage7ScreenState extends State<HindiStage7Screen> {
                           ),
                         ),
                       ),
+),
                     ],
                   ),
                 ),

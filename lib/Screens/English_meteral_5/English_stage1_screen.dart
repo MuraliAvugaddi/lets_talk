@@ -1,5 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:lets_talk/Screens/widgets/admin_material_section.dart';
+import 'package:lets_talk/services/material_store.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_pdfview/flutter_pdfview.dart';
@@ -416,6 +418,13 @@ class EnglishStage1Screen extends StatelessWidget {
                         ),
                       ),
                     ),
+                      // 📥 new / updated PDFs from the admin (saved offline on the phone)
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(14, 0, 14, 0),
+                        sliver: SliverToBoxAdapter(
+                          child: AdminMaterialSection(language: 'English', stage: 'stage1'),
+                        ),
+                      ),
                     SliverPadding(
                       padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
                       sliver: SliverToBoxAdapter(
@@ -486,12 +495,18 @@ class EnglishStage1Screen extends StatelessWidget {
                             border: border,
                             onTap: () {
                               if (isPdfAvailable) {
-                                Get.to(
-                                  () => PdfViewerScreen(
-                                    title: '$day: $title',
-                                    assetPath: pdfPath,
-                                  ),
-                                );
+                                openLessonPdf(
+                                    language: 'English',
+                                    stage: 'stage1',
+                                    dayLabel: day,
+                                    title: title,
+                                    fallback: () => Get.to(
+                                      () => PdfViewerScreen(
+                                        title: '$day: $title',
+                                        assetPath: pdfPath,
+                                      ),
+                                    ),
+                                  );
                               } else {
                                 _showDemoDialog(
                                   context,

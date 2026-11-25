@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:lets_talk/Screens/widgets/mycoureses.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
@@ -29,14 +30,9 @@ class _TestScreenState extends State<TestScreen> {
   final Map<String, Map<String, Map<String, dynamic>>> _overview = {};
   final Map<String, bool> _loading = {'English': true, 'Hindi': true};
 
-  /// Languages the student studies (any stage enabled). None yet → English.
-  List<String> get _myLanguages {
-    bool any(dynamic m) => m is Map && m.values.any((v) => v == true);
-    final en = any(authController.userData['englishAccess']);
-    final hi = any(authController.userData['hindiAccess']);
-    // Both courses are always shown; the one the student studies comes first
-    return (hi && !en) ? ['Hindi', 'English'] : ['English', 'Hindi'];
-  }
+  /// 🌐 Only the student's own course(s): Hindi student → Hindi tests only,
+  /// English → English only, both courses → both (same rule as the bottom tabs)
+  List<String> get _myLanguages => myCourses(authController.userData);
 
   @override
   void initState() {
