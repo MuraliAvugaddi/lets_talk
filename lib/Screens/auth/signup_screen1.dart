@@ -283,14 +283,16 @@ class SignupStep1 extends StatelessWidget {
                 // =========================
                 // CONTINUE BUTTON
                 // =========================
-                SizedBox(
+                Obx(() => SizedBox(
                   width: double.infinity,
                   height: 52,
                   child: ElevatedButton(
-                    onPressed: controller.submitStep1,
+                    onPressed: controller.checkingPhone.value ? null : controller.submitStep1,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: navy,
                       foregroundColor: Colors.white,
+                      disabledBackgroundColor: navy.withValues(alpha: 0.75),
+                      disabledForegroundColor: Colors.white,
                       elevation: 0,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(13),
@@ -299,8 +301,16 @@ class SignupStep1 extends StatelessWidget {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
+                        if (controller.checkingPhone.value) ...[
+                          const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                          ),
+                          const SizedBox(width: 10),
+                        ],
                         Text(
-                          'Continue',
+                          controller.checkingPhone.value ? 'Checking number…' : 'Continue',
                           style: GoogleFonts.poppins(
                             fontSize: 14,
                             fontWeight: FontWeight.w700,
@@ -313,7 +323,7 @@ class SignupStep1 extends StatelessWidget {
                       ],
                     ),
                   ),
-                ),
+                )),
 
                 const SizedBox(height: 16),
 

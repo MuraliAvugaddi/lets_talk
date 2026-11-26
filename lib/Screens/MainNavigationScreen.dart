@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -9,6 +11,7 @@ import 'package:lets_talk/Screens/Test_screens/Test_Main_screen.dart';
 import 'package:lets_talk/Screens/account_screen.dart';
 import 'package:lets_talk/Screens/Hindi_allscreens/Hini_Home_screen.dart';
 import 'package:lets_talk/Screens/home_screen.dart';
+import 'package:lets_talk/services/status_bar.dart';
 
 class MainNavigationScreen extends StatefulWidget {
   final int initialIndex; // 🚀 Added parameter
@@ -24,13 +27,46 @@ class MainNavigationScreen extends StatefulWidget {
 //   • has English / Hindi stages (current or finished) → those tabs
 //   • no stages yet (new student) → the language chosen at sign-up
 //   • the admin opens the other course too → both tabs appear by themselves
-class _MainNavigationScreenState extends State<MainNavigationScreen> {
+class _MainNavigationScreenState extends State<MainNavigationScreen> with WidgetsBindingObserver {
   late int _selectedTab;
+  final List<Timer> _barTimers = [];
 
   @override
   void initState() {
     super.initState();
     _selectedTab = widget.initialIndex; // 🚀 Initialize with passed tab
+    WidgetsBinding.instance.addObserver(this);
+    // 🎨 keep the status bar navy while the home opens
+    //    (notification / alarm permission popups and the first network load
+    //     can make Android reset it to white after ~1 s)
+    WidgetsBinding.instance.addPostFrameCallback((_) => _fixStatusBar());
+    for (final ms in const [600, 1500, 3000]) {
+      _barTimers.add(Timer(Duration(milliseconds: ms), _fixStatusBar));
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final t in _barTimers) {
+      t.cancel();
+    }
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _fixStatusBar();
+      _barTimers.add(Timer(const Duration(milliseconds: 400), _fixStatusBar));
+    }
+  }
+
+  /// only when the home is on screen (not over a PDF / class / other page)
+  void _fixStatusBar() {
+    if (!mounted) return;
+    if (ModalRoute.of(context)?.isCurrent == false) return;
+    StatusBar.force();
   }
 
   static final List<Widget> _screens = <Widget>[

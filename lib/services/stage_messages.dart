@@ -20,6 +20,7 @@ class StageMessage {
   final String language;
   final List<String> stages;
   final String mode;
+  final String kind; // message | notice | special | rain | test | fee | stage
   final DateTime createdAt;
 
   const StageMessage({
@@ -30,6 +31,7 @@ class StageMessage {
     required this.language,
     required this.stages,
     required this.mode,
+    this.kind = 'message',
     required this.createdAt,
   });
 
@@ -43,6 +45,7 @@ class StageMessage {
         ? (j['stages'] as List).map((e) => '$e').toList()
         : const [],
     mode: '${j['mode'] ?? 'all'}',
+    kind: '${j['kind'] ?? 'message'}',
     createdAt:
         DateTime.tryParse('${j['createdAt']}')?.toLocal() ?? DateTime.now(),
   );
@@ -55,6 +58,7 @@ class StageMessage {
     'language': language,
     'stages': stages,
     'mode': mode,
+    'kind': kind,
     'createdAt': createdAt.toUtc().toIso8601String(),
   };
 }

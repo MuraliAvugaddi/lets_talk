@@ -46,7 +46,11 @@ class PushService {
 
       // Android: app is open → Firebase does NOT show it, so we show it
       FirebaseMessaging.onMessage.listen((m) {
-        if (m.data['type'] == 'stage_message') StageMessages.refresh(force: true); // 🔔 count
+        // 🔔 every institute notification is also on the Messages page → refresh the count
+        if (const ['stage_message', 'notice', 'assembly', 'rain', 'test', 'fee', 'stage']
+            .contains(m.data['type'])) {
+          StageMessages.refresh(force: true);
+        }
         if (m.data['type'] == 'class_request') ClassRequests.refresh(); // 🙋 new reply
         final n = m.notification;
         if (n == null || !Platform.isAndroid) return;

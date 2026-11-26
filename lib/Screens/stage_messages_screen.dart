@@ -263,7 +263,7 @@ class _StageMessagesScreenState extends State<StageMessagesScreen> {
                               borderRadius: BorderRadius.circular(11),
                             ),
                             child: Icon(
-                              Icons.campaign_rounded,
+                              _kindIcon(m.kind),
                               color: isDark ? AppColors.periwinkle : c,
                               size: 18,
                             ),
@@ -355,5 +355,24 @@ class _StageMessagesScreenState extends State<StageMessagesScreen> {
         }),
       ),
     );
+  }
+}
+/// icon for each kind of institute notification
+IconData _kindIcon(String kind) {
+  switch (kind) {
+    case 'special':
+      return Icons.mic_rounded;
+    case 'rain':
+      return Icons.wifi_rounded;
+    case 'test':
+      return Icons.quiz_rounded;
+    case 'fee':
+      return Icons.payments_rounded;
+    case 'stage':
+      return Icons.emoji_events_rounded;
+    case 'notice':
+      return Icons.campaign_rounded;
+    default:
+      return Icons.mail_rounded;
   }
 }

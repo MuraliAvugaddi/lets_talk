@@ -9,7 +9,8 @@ import 'package:get_storage/get_storage.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http; // Use standard http package
 import 'package:lets_talk/Screens/MainNavigationScreen.dart';
-import 'package:lets_talk/Screens/app_colors.dart'; // 🚀 Added missing AppColors import
+import 'package:lets_talk/Screens/app_colors.dart';
+import 'package:lets_talk/Screens/auth/account_exists_screen.dart'; // 🚀 Added missing AppColors import
 import 'package:lets_talk/Screens/auth/otp_verification_screen.dart';
 import 'package:lets_talk/Screens/auth/reset_password_screen.dart';
 import 'package:lets_talk/Screens/auth/signup_batch_screen.dart';
@@ -54,6 +55,7 @@ final box = GetStorage();
 IO.Socket? socket;
 
 var isLoading = false.obs;
+var checkingPhone = false.obs; // sign-up step 1: "already have an account?" check
 // 🔐 Phone OTP by SMS (MSG91, sent by our server — no Firebase)
 var otpToken = ''; // proof from /api/otp/verify, used once for register / reset
 var otpPhone = ''; // 10-digit number the code was sent to
@@ -400,9 +402,32 @@ if (currentOtpFlow.value == OtpFlowType.registration) {
 
 }
 
-void submitStep1() {
+Future<void> submitStep1() async {
+if (checkingPhone.value) return;
 if (signupFormKey.currentState!.validate()) {
+// 👋 number already registered? → tell them NOW (not after the OTP screen)
+final phone = _tenDigits(phoneController.text);
+checkingPhone.value = true;
+bool exists = false;
+try {
+final res = await http
+.post(
+Uri.parse("${ApiEndpoints.baseUrl}/otp/check-phone"),
+headers: {"Content-Type": "application/json"},
+body: jsonEncode({"phone": phone}),
+)
+.timeout(const Duration(seconds: 12));
+if (res.statusCode == 200) exists = jsonDecode(res.body)['exists'] == true;
+} catch (_) {
+// offline / old server → continue; the OTP step still checks it
+} finally {
+checkingPhone.value = false;
+}
+if (exists) {
+Get.to(() => AccountExistsScreen(phone: phone));
+} else {
 Get.to(() => const SignupStep2());
+}
 } else {
 Get.snackbar(
 "Error",
