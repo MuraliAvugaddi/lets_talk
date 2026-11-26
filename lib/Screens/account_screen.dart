@@ -16,6 +16,8 @@ import 'package:lets_talk/Screens/student_attendance_screen.dart';
 import 'package:lets_talk/Screens/edit_profile_screen.dart';
 import 'package:lets_talk/Screens/student_test_results_screen.dart';
 import 'package:lets_talk/Screens/leaderboard_screen.dart';
+import 'package:lets_talk/Screens/class_requests_screen.dart';
+import 'package:lets_talk/services/class_requests.dart';
 import 'package:lets_talk/apis/api_endpoint.dart';
 import 'package:lets_talk/apis/batch_slots.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -851,6 +853,23 @@ class _AccountScreenState extends State<AccountScreen> {
                   );
                 }),
 
+                const SizedBox(height: 11),
+
+                // 🙋 message my trainer (another batch today / can't attend / other)
+                Obx(() {
+                  final n = ClassRequests.unread.value;
+                  return _actionCard(
+                    context: context,
+                    icon: Icons.forum_rounded,
+                    iconColor: AppColors.teal,
+                    title: "Message my trainer",
+                    subtitle: n > 0
+                        ? "$n new repl${n == 1 ? 'y' : 'ies'} — tap to read"
+                        : "Another batch today, can't attend, other",
+                    trailing: n > 0 ? "$n NEW" : null,
+                    onTap: () => Get.to(() => const ClassRequestsScreen()),
+                  );
+                }),
                 const SizedBox(height: 11),
 
                 _actionCard(

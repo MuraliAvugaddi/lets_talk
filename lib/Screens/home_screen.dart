@@ -15,6 +15,7 @@ import 'package:lets_talk/services/app_update_checker.dart';
 import 'package:lets_talk/services/class_reminder.dart';
 import 'package:lets_talk/services/stage_access.dart';
 import 'package:lets_talk/services/material_store.dart';
+import 'package:lets_talk/services/class_requests.dart';
 import 'package:lets_talk/Screens/stage_messages_screen.dart';
 
 // ============================================================
@@ -151,6 +152,8 @@ class _LearnScreenState extends State<LearnScreen> with WidgetsBindingObserver {
     }
     // 📚 new / updated study material from the admin → saved on the phone
     MaterialStore.syncForUser(authController.userData, force: true);
+    // 🙋 replies from my trainer / manager (red count on Profile → Message my trainer)
+    ClassRequests.refresh();
   }
 
   // 🎬 Admin poster / reel popup (once per app open, X closes it)

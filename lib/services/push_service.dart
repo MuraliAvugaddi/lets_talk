@@ -10,6 +10,8 @@ import 'package:http/http.dart' as http;
 import 'package:lets_talk/apis/api_endpoint.dart';
 import 'package:lets_talk/Screens/stage_messages_screen.dart';
 import 'package:lets_talk/services/stage_messages.dart';
+import 'package:lets_talk/services/class_requests.dart';
+import 'package:lets_talk/Screens/class_requests_screen.dart';
 
 /// 🔔 Push notifications from the server (notices, special class, attendance,
 /// stage unlocked, fee …).
@@ -45,6 +47,7 @@ class PushService {
       // Android: app is open → Firebase does NOT show it, so we show it
       FirebaseMessaging.onMessage.listen((m) {
         if (m.data['type'] == 'stage_message') StageMessages.refresh(force: true); // 🔔 count
+        if (m.data['type'] == 'class_request') ClassRequests.refresh(); // 🙋 new reply
         final n = m.notification;
         if (n == null || !Platform.isAndroid) return;
         _local.show(
@@ -80,6 +83,21 @@ class PushService {
   }
 
   static void _openFromPush(RemoteMessage m) {
+    // 🙋 trainer / manager answered my request → open that chat
+    if (m.data['type'] == 'class_request') {
+      try {
+        ClassRequests.refresh();
+        final id = '${m.data['id'] ?? ''}';
+        if (id.isNotEmpty) {
+          Get.to(() => RequestChatScreen(id: id));
+        } else {
+          Get.to(() => const ClassRequestsScreen());
+        }
+      } catch (e) {
+        debugPrint('Open request from push: $e');
+      }
+      return;
+    }
     if (m.data['type'] != 'stage_message') return;
     try {
       StageMessages.refresh(force: true);
