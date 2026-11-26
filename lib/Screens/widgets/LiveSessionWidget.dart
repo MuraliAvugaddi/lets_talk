@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:lets_talk/services/net_check.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -30,16 +31,8 @@ Map<String, String> _authHeaders({bool json = false}) {
   };
 }
 
-Future<bool> _checkInternetConnection() async {
-  try {
-    final result = await InternetAddress.lookup(
-      'google.com',
-    ).timeout(const Duration(seconds: 3));
-    return result.isNotEmpty && result[0].rawAddress.isNotEmpty;
-  } catch (_) {
-    return false;
-  }
-}
+/// 📶 offline only when there is NO network at all (a slow network is NOT offline)
+Future<bool> _checkInternetConnection() => NetCheck.hasNetwork();
 
 void _showNoInternetSnackbar() {
   Get.snackbar(

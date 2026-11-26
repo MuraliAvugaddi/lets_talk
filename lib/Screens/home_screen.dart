@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'dart:io';
+import 'package:lets_talk/services/net_check.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -46,15 +46,8 @@ import 'package:lets_talk/Screens/English_online_5/English_online_stage7_screen.
 // INTERNET CONNECTION CHECKER HELPER
 // ============================================================
 
-Future<bool> _checkInternetConnection() async {
-  try {
-    final result = await InternetAddress.lookup('google.com');
-    if (result.isNotEmpty && result[0].rawAddress.isNotEmpty) {
-      return true;
-    }
-  } catch (_) {}
-  return false;
-}
+/// 📶 offline only when there is NO network at all (a slow network is NOT offline)
+Future<bool> _checkInternetConnection() => NetCheck.hasNetwork();
 
 void _showNoInternetSnackbar() {
   Get.snackbar(
