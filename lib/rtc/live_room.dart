@@ -720,6 +720,8 @@ class Call {
 
   // 🛟 join again by itself after the connection is lost
   bool _wantMic = false; // mic was on → switch it on again after rejoining
+  bool _over = false; // 🛑 really finished (ended / removed / gave up) — only then "disconnected"
+  Timer? _lostCheck;
   DateTime? _lostAt;
   int _tries = 0;
   Timer? _rejoinTimer;
@@ -844,6 +846,7 @@ class Call {
 
   Future<Result<void>> join({CallConnectOptions? connectOptions}) async {
     _left = false;
+    _over = false;
     _endedAt = null;
     _lostAt = null;
     _tries = 0;
@@ -851,17 +854,29 @@ class Call {
     _status = CallStatus.connecting;
     _emitNow();
     _wantMic = connectOptions?.microphone.isOn ?? false;
-    try {
-      await _connect();
-      _whenConnected();
-      return Result.success<void>();
-    } catch (e) {
-      debugPrint('LiveKit join error: $e');
-      await _closeRoom();
-      _status = CallStatus.disconnected;
-      _emitNow();
-      return Result.failure<void>(e);
+    // 📶 slow / unstable internet: try up to 3 times (2 s, then 4 s apart) before
+    // giving up. Only network problems and server hiccups (5xx) are retried —
+    // "class not started", "not your class" etc. come back at once.
+    Object? lastError;
+    for (var attempt = 0; attempt < 3; attempt++) {
+      try {
+        await _connect();
+        _whenConnected();
+        return Result.success<void>();
+      } catch (e) {
+        lastError = e;
+        debugPrint('LiveKit join error (try ${attempt + 1}/3): $e');
+        await _closeRoom();
+        if (_left) break;
+        final retry = e is! _ServerError || e.code >= 500;
+        if (!retry || attempt == 2) break;
+        await Future.delayed(Duration(seconds: 2 + attempt * 2));
+        if (_left) break;
+      }
     }
+    _status = CallStatus.disconnected;
+    _emitNow();
+    return Result.failure<void>(lastError ?? Exception('Could not join the class'));
   }
 
   /// Token from our server → connect to LiveKit → sound + mic like before
@@ -1080,8 +1095,25 @@ class Call {
     _scheduleRejoin();
   }
 
+  /// Connection dropped but LiveKit didn't tell us why → start joining again
+  /// ourselves (2 s later, so a real "removed / ended" message wins first).
+  void _ensureRejoin() {
+    if (_left || _over || _endedAt != null || _rejoining) return;
+    if (_rejoinTimer?.isActive ?? false) return;
+    if (_lostCheck?.isActive ?? false) return;
+    _lostCheck = Timer(const Duration(seconds: 2), () {
+      final room = _room;
+      if (_left || _over || _endedAt != null || _rejoining) return;
+      if (_rejoinTimer?.isActive ?? false) return;
+      if (room != null && room.connectionState != lk.ConnectionState.disconnected) return;
+      _scheduleRejoin();
+    });
+  }
+
   /// Give up for good → screens close the class
   void _finish() {
+    _over = true;
+    _lostCheck?.cancel();
     _rejoinTimer?.cancel();
     _stopCallWatch();
     _life?.dispose();
@@ -1095,7 +1127,7 @@ class Call {
   }
 
   void _scheduleRejoin() {
-    if (_left || _endedAt != null) return;
+    if (_left || _over || _endedAt != null) return;
     final now = DateTime.now();
     _lostAt ??= now;
     if (now.difference(_lostAt!) > _giveUpAfter) {
@@ -1447,11 +1479,17 @@ class Call {
           if (!_status.isReconnecting) _status = CallStatus.connecting;
           break;
         case lk.ConnectionState.disconnected:
-          // our own rejoin is running → still "reconnecting", not the end
-          if (!_status.isIdle &&
-              !_status.isConnecting &&
-              !_status.isReconnecting) {
+          // 🐞 FIX "thrown out of class on slow internet": the connection
+          // dropping is NOT the end of the class. Before, the screen saw
+          // "disconnected" for a moment and closed the class. Now it shows
+          // "reconnecting" and the app joins again by itself. Only a real end
+          // (trainer ended / removed / gave up after 3 minutes) becomes
+          // "disconnected" (set in _finish).
+          if (_over) {
             _status = CallStatus.disconnected;
+          } else if (!_status.isIdle && !_status.isConnecting) {
+            _status = CallStatus.reconnecting;
+            _ensureRejoin();
           }
           break;
       }

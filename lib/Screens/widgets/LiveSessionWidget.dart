@@ -36,8 +36,8 @@ Future<bool> _checkInternetConnection() => NetCheck.hasNetwork();
 
 void _showNoInternetSnackbar() {
   Get.snackbar(
-    "Connection Lost",
-    "Your internet is not working. Please check your connection.",
+    "Internet problem",
+    "Your internet is very weak or off right now. Move to a better signal (or switch Wi-Fi / mobile data) and tap Join again.",
     backgroundColor: AppColors.error,
     colorText: Colors.white,
     snackPosition: SnackPosition.BOTTOM,
@@ -924,19 +924,36 @@ class _LiveSessionWidgetState extends State<LiveSessionWidget> {
   /// Asks the server for today's call id and whether the trainer has started.
   /// Guest sections (merged for the day) get the host section's call.
   Future<_ClassStatus> _classStatus(String section) async {
-    final res = await http
-        .post(
-          Uri.parse("${ApiEndpoints.baseUrl}/rtc/prepare-call"),
-          headers: _authHeaders(json: true),
-          body: jsonEncode({
-            "userId": _userId,
-            "language": widget.language,
-            "stage": widget.stage,
-            "section": section,
-            "type": widget.type,
-          }),
-        )
-        .timeout(const Duration(seconds: 15));
+    // 📶 weak internet: one lost request is not a failure → try 3 times
+    http.Response? res;
+    for (var attempt = 0; attempt < 3; attempt++) {
+      try {
+        res = await http
+            .post(
+              Uri.parse("${ApiEndpoints.baseUrl}/rtc/prepare-call"),
+              headers: _authHeaders(json: true),
+              body: jsonEncode({
+                "userId": _userId,
+                "language": widget.language,
+                "stage": widget.stage,
+                "section": section,
+                "type": widget.type,
+              }),
+            )
+            .timeout(const Duration(seconds: 20));
+        if (res.statusCode < 500) break;
+      } catch (e) {
+        debugPrint("prepare-call try ${attempt + 1}/3: $e");
+        if (attempt == 2) {
+          throw _JoinFailed(
+            "Your internet is too weak right now. Please move to a better signal "
+            "(or switch Wi-Fi / mobile data) and tap Join again.",
+          );
+        }
+      }
+      await Future.delayed(Duration(seconds: 2 + attempt * 2));
+    }
+    if (res == null) throw _JoinFailed("Could not reach the server. Please tap Join again.");
     final data = jsonDecode(res.body);
     if (res.statusCode != 200) {
       throw _JoinFailed("Server: ${data['error'] ?? res.statusCode}");
