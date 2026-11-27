@@ -114,7 +114,7 @@ class SignupStep1 extends StatelessWidget {
                         const SizedBox(width: 7),
 
                         Text(
-                          "Let's Speak",
+                          "Let's Speak With Surendra",
                           style: GoogleFonts.poppins(
                             color: navy,
                             fontSize: 11.5,

@@ -72,7 +72,7 @@ class AccountExistsScreen extends StatelessWidget {
               ),
               const SizedBox(height: 14),
               Text(
-                'This number is already registered with Let\'s Speak.\nPlease log in with your password.',
+                'This number is already registered with Let\'s Speak With Surendra.\nPlease log in with your password.',
                 textAlign: TextAlign.center,
                 style: GoogleFonts.poppins(color: textSecondary, fontSize: 13.5, height: 1.5),
               ),
