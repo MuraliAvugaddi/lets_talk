@@ -273,11 +273,23 @@ class AssemblyCallController extends GetxController {
   // =========================================================
   Future<void> _markAttendance() async {
     try {
-      final res = await http.post(
-        Uri.parse(ApiEndpoints.joinOnlineClass),
-        headers: _headers(json: true),
-        body: jsonEncode({"userId": userId, "assembly": true}),
-      );
+      // 📶 weak internet: retry (spread out, so 2,000 phones don't retry together)
+      http.Response? res;
+      for (var attempt = 0; attempt < 4; attempt++) {
+        try {
+          res = await http
+              .post(
+                Uri.parse(ApiEndpoints.joinOnlineClass),
+                headers: _headers(json: true),
+                body: jsonEncode({"userId": userId, "assembly": true}),
+              )
+              .timeout(const Duration(seconds: 20));
+          if (res.statusCode < 500) break;
+        } catch (_) {}
+        if (call == null) return; // left meanwhile
+        await Future.delayed(Duration(seconds: 3 * (attempt + 1), milliseconds: _rnd.nextInt(4000)));
+      }
+      if (res == null) return;
       if (res.statusCode == 200) {
         attendanceId = jsonDecode(res.body)['attendanceId']?.toString();
         _sync?.cancel();

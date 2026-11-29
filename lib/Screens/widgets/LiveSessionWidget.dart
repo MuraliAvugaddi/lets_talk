@@ -16,6 +16,7 @@ import 'package:lets_talk/rtc/live_room.dart' as svf show Priority;
 import 'package:lets_talk/rtc/class_sound.dart'; // 🔊 speaker / phone / Bluetooth + trainer logo
 import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:lets_talk/Controllers/authContoller.dart';
+import 'package:lets_talk/Controllers/assemblyCallController.dart'; // Sir's special class (one call at a time)
 import 'package:lets_talk/apis/api_endpoint.dart';
 import 'package:lets_talk/apis/batch_slots.dart';
 import 'package:lets_talk/Screens/app_colors.dart';
@@ -290,6 +291,50 @@ class GlobalAudioOverlayController {
       snackPosition: SnackPosition.TOP,
       margin: const EdgeInsets.all(14),
     );
+  }
+
+  /// "English Stage 2 class" / "English Stage 1 Club" — what the minimized call is
+  static String describe() {
+    final r = activeWidgetRef;
+    if (r == null) return currentClassName ?? 'a live class';
+    final n = r.stage.replaceAll(RegExp(r'[^0-9]'), '');
+    return r.type == 'club' ? '${r.language} Stage $n Club' : '${r.language} Stage $n class';
+  }
+
+  /// true when the minimized call is exactly this class / club
+  static bool isSame(LiveSessionWidget w) {
+    if (currentCall == null) return false;
+    final r = activeWidgetRef;
+    if (r == null) return true; // unknown → old behaviour (return to it)
+    return r.type == w.type && r.language == w.language && r.stage == w.stage;
+  }
+
+  /// 🔁 Student chose another class / club (or Sir's special class) →
+  /// close the minimized one properly: attendance "left", sound off, bubble gone.
+  static Future<void> leaveMinimized() async {
+    final call = currentCall;
+    if (call == null) return;
+    removeOverlay(); // stops the end-watch first, so no "class closed" message
+    ClassSwitcher.stop();
+    final id = attendanceId;
+    attendanceId = null;
+    if (id != null) {
+      try {
+        await http
+            .post(
+              Uri.parse(ApiEndpoints.leaveOnlineClass),
+              headers: _authHeaders(json: true),
+              body: jsonEncode({"attendanceId": id}),
+            )
+            .timeout(const Duration(seconds: 8));
+      } catch (_) {}
+    }
+    try {
+      await call.leave();
+    } catch (_) {}
+    activeWidgetRef = null;
+    StreamManager.inCall = false;
+    WakelockPlus.disable();
   }
 
   static void removeOverlay() {
@@ -899,7 +944,8 @@ class _LiveSessionWidgetState extends State<LiveSessionWidget> {
   @override
   void initState() {
     super.initState();
-    if (GlobalAudioOverlayController.currentCall == null) _startPrepare();
+    // not in THIS class yet → get ready (token, section) while the student reads
+    if (!GlobalAudioOverlayController.isSame(widget)) _startPrepare();
   }
 
   // ⚡ Token, connection and section are fetched while the student reads
@@ -1155,6 +1201,86 @@ class _LiveSessionWidgetState extends State<LiveSessionWidget> {
     return mins < slot.startMinutes - 30 || mins > slot.startMinutes + 90 + 15;
   }
 
+  /// Sir's special class is running (also minimized) on this phone
+  bool get _inSpecialClass =>
+      Get.isRegistered<AssemblyCallController>() && Get.find<AssemblyCallController>().isActive;
+
+  /// in ANOTHER class / club / special class → name of it, else null
+  String? get _otherRoom {
+    final ac = GlobalAudioOverlayController.currentCall;
+    if (ac != null && !GlobalAudioOverlayController.isSame(widget)) {
+      return GlobalAudioOverlayController.describe();
+    }
+    if (ac == null && _inSpecialClass) return "Sir's special class";
+    return null;
+  }
+
+  /// 🔁 "Leave class & join club": close the other call first, then join this one
+  Future<void> _switchAndJoin(String other) async {
+    final target = _isClub ? 'the $_clubTitle' : 'this class';
+    final ok = await Get.dialog<bool>(
+      AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text(
+          _isClub ? 'Leave the class and join the club?' : 'Leave and join this class?',
+          style: GoogleFonts.poppins(fontWeight: FontWeight.w800, fontSize: 16.5),
+        ),
+        content: Text(
+          'You are in $other now (minimized).\nIt will close, and you will join $target.',
+          style: GoogleFonts.poppins(fontSize: 12.5, height: 1.45),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Get.back(result: false),
+            child: Text('Stay', style: GoogleFonts.poppins(fontWeight: FontWeight.w600)),
+          ),
+          ElevatedButton(
+            onPressed: () => Get.back(result: true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.navy,
+              foregroundColor: Colors.white,
+              elevation: 0,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+            child: Text(_isClub ? 'Join club' : 'Join', style: GoogleFonts.poppins(fontWeight: FontWeight.w700)),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => isLoading = true);
+    await GlobalAudioOverlayController.leaveMinimized();
+    if (_inSpecialClass) {
+      try {
+        await Get.find<AssemblyCallController>().leave();
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    setState(() => isLoading = false);
+    await _join();
+  }
+
+  Widget _otherRoomCard(String other) => Container(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        decoration: BoxDecoration(
+          color: AppColors.yellow.withOpacity(.16),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.yellow.withOpacity(.55)),
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.swap_horiz_rounded, color: textMain, size: 22),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'You are in $other (minimized). Tap below to leave it and join ${_isClub ? 'this club' : 'this class'}.',
+                style: GoogleFonts.poppins(color: textMain, fontSize: 11.5, fontWeight: FontWeight.w600, height: 1.4),
+              ),
+            ),
+          ],
+        ),
+      );
+
   void _returnToClass(Call call) {
     GlobalAudioOverlayController.removeOverlay();
     final me = call.state.value.callParticipants.firstWhereOrNull(
@@ -1173,8 +1299,10 @@ class _LiveSessionWidgetState extends State<LiveSessionWidget> {
 
   @override
   Widget build(BuildContext context) {
-    final Call? activeCall = GlobalAudioOverlayController.currentCall;
-    final bool inCall = activeCall != null;
+    // in THIS class / club (minimized) → "Return"; in ANOTHER one → "Leave & join"
+    final bool inCall = GlobalAudioOverlayController.isSame(widget);
+    final Call? activeCall = inCall ? GlobalAudioOverlayController.currentCall : null;
+    final String? otherRoom = inCall ? null : _otherRoom;
 
     return Scaffold(
       backgroundColor: isDark ? AppColors.darkBackground : AppColors.background,
@@ -1211,6 +1339,10 @@ class _LiveSessionWidgetState extends State<LiveSessionWidget> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         _heroCard(inCall),
+                        if (otherRoom != null) ...[
+                          const SizedBox(height: 10),
+                          _otherRoomCard(otherRoom),
+                        ],
                         if (!inCall) ...[
                           if (_outsideMyBatch) ...[
                             const SizedBox(height: 10),
@@ -1237,6 +1369,8 @@ class _LiveSessionWidgetState extends State<LiveSessionWidget> {
                             final ac = activeCall;
                             if (ac != null) {
                               _returnToClass(ac);
+                            } else if (otherRoom != null) {
+                              _switchAndJoin(otherRoom);
                             } else {
                               _join();
                             }
@@ -1262,6 +1396,8 @@ class _LiveSessionWidgetState extends State<LiveSessionWidget> {
                           ? "Joining…"
                           : inCall
                           ? (_isClub ? "Return to the club" : "Return to live class")
+                          : otherRoom != null
+                          ? (_isClub ? "Leave class & join club" : "Leave & join this class")
                           : _isClub
                           ? "Join the club"
                           : _outsideMyBatch
@@ -1755,17 +1891,31 @@ class _StudentAudioRoomScreenState extends State<StudentAudioRoomScreen>
   // ---------------------------------------------------------------------
   Future<void> _recordOnlineJoin() async {
     try {
-      final res = await http.post(
-        Uri.parse(ApiEndpoints.joinOnlineClass),
-        headers: _authHeaders(json: true),
-        body: jsonEncode({
-          "userId": widget.userId,
-          "language": widget.widgetRef?.language ?? "English",
-          "stage": widget.widgetRef?.stage ?? "stage1",
-          // 🗣 club → separate club attendance (no batch timing)
-          if (widget.widgetRef?.type == 'club') "type": "club",
-        }),
-      );
+      // 📶 weak internet: one lost request must not mean "absent" → try up to 4 times
+      http.Response? res;
+      for (var attempt = 0; attempt < 4; attempt++) {
+        try {
+          res = await http
+              .post(
+                Uri.parse(ApiEndpoints.joinOnlineClass),
+                headers: _authHeaders(json: true),
+                body: jsonEncode({
+                  "userId": widget.userId,
+                  "language": widget.widgetRef?.language ?? "English",
+                  "stage": widget.widgetRef?.stage ?? "stage1",
+                  // 🗣 club → separate club attendance (no batch timing)
+                  if (widget.widgetRef?.type == 'club') "type": "club",
+                }),
+              )
+              .timeout(const Duration(seconds: 20));
+          if (res.statusCode < 500) break;
+        } catch (e) {
+          debugPrint("attendance join try ${attempt + 1}/4: $e");
+        }
+        if (!mounted) return;
+        await Future.delayed(Duration(seconds: 3 * (attempt + 1)));
+      }
+      if (res == null) return;
       if (res.statusCode == 200) {
         final data = jsonDecode(res.body);
         if (data['outsideBatch'] == true && mounted) {

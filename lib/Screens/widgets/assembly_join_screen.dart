@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lets_talk/Controllers/assemblyCallController.dart';
+import 'package:lets_talk/Screens/widgets/LiveSessionWidget.dart' show GlobalAudioOverlayController;
 import 'package:lets_talk/Screens/class_hand_chat.dart';
 
 /// 🎙 Special class — everyone (all languages, stages, sections) in ONE live class.
@@ -64,7 +65,19 @@ class _AssemblyJoinScreenState extends State<AssemblyJoinScreen> {
     super.initState();
     AssemblyJoinScreen.isOpen = true;
     ctrl.pageOpened(); // came back from the bubble / home card → hide the bubble
-    ctrl.start(title: widget.title, startTime: widget.startTime); // no-op if already in the class
+    // 🔁 a normal class / club is still running minimized → close it first,
+    // so the phone is never in two classes at once (double sound, wrong attendance)
+    if (!ctrl.isActive && GlobalAudioOverlayController.currentCall != null) {
+      final other = GlobalAudioOverlayController.describe();
+      GlobalAudioOverlayController.leaveMinimized().whenComplete(() {
+        if (!mounted) return;
+        ctrl.start(title: widget.title, startTime: widget.startTime);
+        Get.snackbar("Joined Sir's class", "$other was closed so you can join this special class.",
+            snackPosition: SnackPosition.TOP, margin: const EdgeInsets.all(12), duration: const Duration(seconds: 4));
+      });
+    } else {
+      ctrl.start(title: widget.title, startTime: widget.startTime); // no-op if already in the class
+    }
     _attachChat();
     _phaseWorker = ever<AssemblyPhase>(ctrl.phase, (p) {
       if (p == AssemblyPhase.live) _attachChat();
