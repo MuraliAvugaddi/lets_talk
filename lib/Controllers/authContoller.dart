@@ -272,9 +272,16 @@ otpToken = '';
 otpController.clear();
 _startResendCountdown(int.tryParse('${data['resendIn'] ?? 60}') ?? 60);
 _listenForSmsCode(); // 📩 fills the boxes when the SMS arrives (Android)
+// 🅱️ SMS could not be sent (SMS company problem / country) → tell the student
+// to use the Plan B code instead of waiting for an SMS that never comes
+final planB = data is Map && data['planB'] == true;
 if (openScreen) {
 Get.to(() => OtpVerificationScreen(phoneNumber: c.pretty(phone)));
-} else {
+}
+if (planB) {
+Get.snackbar("SMS not sent", _serverMessage(res, "SMS could not be sent. Tap Plan B to get the institute's code."),
+backgroundColor: Colors.orange.shade700, colorText: Colors.white, duration: const Duration(seconds: 7));
+} else if (!openScreen) {
 Get.snackbar("Code sent", "A new code was sent to ${c.pretty(phone)}",
 backgroundColor: Colors.green, colorText: Colors.white);
 }

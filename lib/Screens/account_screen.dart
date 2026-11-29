@@ -16,8 +16,7 @@ import 'package:lets_talk/Screens/student_attendance_screen.dart';
 import 'package:lets_talk/Screens/edit_profile_screen.dart';
 import 'package:lets_talk/Screens/student_test_results_screen.dart';
 import 'package:lets_talk/Screens/leaderboard_screen.dart';
-import 'package:lets_talk/Screens/class_requests_screen.dart';
-import 'package:lets_talk/services/class_requests.dart';
+import 'package:lets_talk/Screens/chat/stage_chat.dart'; // 💬 chat with my trainer
 import 'package:lets_talk/apis/api_endpoint.dart';
 import 'package:lets_talk/apis/batch_slots.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -51,7 +50,21 @@ class _AccountScreenState extends State<AccountScreen> {
 
   // --- OFFICIAL CONTACT NUMBERS ---
   final String offlineManagerPhone = "7842941055";
-  final String onlineManagerPhone = "7386172347";
+  final String onlineManagerPhone = "7386172347"; // online Level 2 & 3 (Stage 2 onwards)
+  final String level1MentorPhone = "9856212345"; // 🌱 online Level 1 = Stage 1 (English + Hindi)
+
+  /// 🌱 online student who is only in Stage 1 (English and/or Hindi) → Level 1 mentor
+  bool get _isLevel1 {
+    final stages = _enabledStages();
+    return stages.isNotEmpty && stages.every((s) => s.stage == 'stage1');
+  }
+
+  /// who an online / offline student should call: (title, name, phone)
+  (String, String, String) _myContact(bool isOnline) {
+    if (!isOnline) return ("Offline Manager", "Branch Desk", offlineManagerPhone);
+    if (_isLevel1) return ("Level 1 Mentor", "Stage 1 Mentor", level1MentorPhone);
+    return ("Online Manager", "Online Support", onlineManagerPhone);
+  }
   final String techSupportPhone = "9398315945";
 
   // 🔒 Privacy policy (same link as in App Store Connect / Play Console)
@@ -845,9 +858,7 @@ class _AccountScreenState extends State<AccountScreen> {
                     onTap: () => Get.to(
                       () => PaymentDetailsScreen(
                         isOnline: isOnline,
-                        managerPhone: isOnline
-                            ? onlineManagerPhone
-                            : offlineManagerPhone,
+                        managerPhone: _myContact(isOnline).$3, // 🌱 Stage 1 → mentor
                       ),
                     ),
                   );
@@ -855,9 +866,9 @@ class _AccountScreenState extends State<AccountScreen> {
 
                 const SizedBox(height: 11),
 
-                // 🙋 message my trainer (another batch today / can't attend / other)
+                // 💬 chat with my trainer (the manager may also answer)
                 Obx(() {
-                  final n = ClassRequests.unread.value;
+                  final n = StageChat.unread.value;
                   return _actionCard(
                     context: context,
                     icon: Icons.forum_rounded,
@@ -865,9 +876,9 @@ class _AccountScreenState extends State<AccountScreen> {
                     title: "Message my trainer",
                     subtitle: n > 0
                         ? "$n new repl${n == 1 ? 'y' : 'ies'} — tap to read"
-                        : "Another batch today, can't attend, other",
+                        : "Can't attend, another batch, any doubt — chat",
                     trailing: n > 0 ? "$n NEW" : null,
-                    onTap: () => Get.to(() => const ClassRequestsScreen()),
+                    onTap: () => Get.to(() => const StageChatListScreen(side: ChatSide.student)),
                   );
                 }),
                 const SizedBox(height: 11),
@@ -1012,18 +1023,13 @@ class _AccountScreenState extends State<AccountScreen> {
                           .toLowerCase() ==
                       "online";
 
-                  final managerPhone = isOnline
-                      ? onlineManagerPhone
-                      : offlineManagerPhone;
-
-                  final managerTitle = isOnline
-                      ? "Online Manager"
-                      : "Offline Manager";
+                  // 🌱 online Stage 1 (Level 1) → mentor • Stage 2+ → online manager • offline → branch
+                  final (managerTitle, managerName, managerPhone) = _myContact(isOnline);
 
                   return _contactCard(
                     context,
                     managerTitle: managerTitle,
-                    managerName: isOnline ? "Online Support" : "Branch Desk",
+                    managerName: managerName,
                     managerPhone: managerPhone,
                   );
                 }),

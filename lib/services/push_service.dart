@@ -12,6 +12,7 @@ import 'package:lets_talk/Screens/stage_messages_screen.dart';
 import 'package:lets_talk/services/stage_messages.dart';
 import 'package:lets_talk/services/class_requests.dart';
 import 'package:lets_talk/Screens/class_requests_screen.dart';
+import 'package:lets_talk/Screens/chat/stage_chat.dart'; // 💬
 
 /// 🔔 Push notifications from the server (notices, special class, attendance,
 /// stage unlocked, fee …).
@@ -52,6 +53,7 @@ class PushService {
           StageMessages.refresh(force: true);
         }
         if (m.data['type'] == 'class_request') ClassRequests.refresh(); // 🙋 new reply
+        if (m.data['type'] == 'chat') StageChat.changed(); // 💬 trainer / manager replied
         final n = m.notification;
         if (n == null || !Platform.isAndroid) return;
         _local.show(
@@ -87,6 +89,21 @@ class PushService {
   }
 
   static void _openFromPush(RemoteMessage m) {
+    // 💬 trainer / manager replied in my chat → open it
+    if (m.data['type'] == 'chat') {
+      try {
+        StageChat.changed();
+        final id = '${m.data['id'] ?? ''}';
+        if (id.isNotEmpty) {
+          Get.to(() => StageChatScreen(id: id, side: ChatSide.student));
+        } else {
+          Get.to(() => const StageChatListScreen(side: ChatSide.student));
+        }
+      } catch (e) {
+        debugPrint('Open chat from push: $e');
+      }
+      return;
+    }
     // 🙋 trainer / manager answered my request → open that chat
     if (m.data['type'] == 'class_request') {
       try {
