@@ -92,6 +92,11 @@
     </application>
 
     <queries>
+        <!-- 💸 "Pay with UPI app" (PhonePe / Google Pay / Paytm / BHIM) -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="upi" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <category android:name="android.intent.category.BROWSABLE" />

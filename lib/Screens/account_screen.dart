@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart'; // 📋 copy UPI ID
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
@@ -50,21 +51,33 @@ class _AccountScreenState extends State<AccountScreen> {
 
   // --- OFFICIAL CONTACT NUMBERS ---
   final String offlineManagerPhone = "7842941055";
-  final String onlineManagerPhone = "7386172347"; // online Level 2 & 3 (Stage 2 onwards)
-  final String level1MentorPhone = "9856212345"; // 🌱 online Level 1 = Stage 1 (English + Hindi)
+  // 🎓 LEVELS:  Level 1 = Stage 1 + 2  •  Level 2 = Stage 3 + 4  •  Level 3 = Stage 5, 6, 7
+  final String onlineManagerPhone =
+      "7386172347"; // online Level 2 + Level 3 (Stage 3 → 7)
+  final String level1MentorPhone =
+      "9856212345"; // 🌱 online Level 1 mentor (Stage 1 + 2, English + Hindi)
 
-  /// 🌱 online student who is only in Stage 1 (English and/or Hindi) → Level 1 mentor
+  /// Level of a stage key: stage1–2 → 1, stage3–4 → 2, stage5–7 → 3
+  static int levelOf(String stage) {
+    final n = int.tryParse(stage.replaceAll(RegExp(r'[^0-9]'), '')) ?? 1;
+    return n <= 2 ? 1 : (n <= 4 ? 2 : 3);
+  }
+
+  /// 🌱 online student whose classes are all in Level 1 (Stage 1 / 2) → Level 1 mentor
   bool get _isLevel1 {
     final stages = _enabledStages();
-    return stages.isNotEmpty && stages.every((s) => s.stage == 'stage1');
+    return stages.isNotEmpty && stages.every((s) => levelOf(s.stage) == 1);
   }
 
   /// who an online / offline student should call: (title, name, phone)
   (String, String, String) _myContact(bool isOnline) {
-    if (!isOnline) return ("Offline Manager", "Branch Desk", offlineManagerPhone);
-    if (_isLevel1) return ("Level 1 Mentor", "Stage 1 Mentor", level1MentorPhone);
+    if (!isOnline)
+      return ("Offline Manager", "Branch Desk", offlineManagerPhone);
+    if (_isLevel1)
+      return ("Level 1 Mentor", "Stage 1 & 2 Mentor", level1MentorPhone);
     return ("Online Manager", "Online Support", onlineManagerPhone);
   }
+
   final String techSupportPhone = "9398315945";
 
   // 🔒 Privacy policy (same link as in App Store Connect / Play Console)
@@ -173,8 +186,9 @@ class _AccountScreenState extends State<AccountScreen> {
                         onTap: () => Get.back(),
                         child: Icon(
                           Icons.close_rounded,
-                          color: Theme.of(context).colorScheme.onSurface
-                              .withOpacity(0.54),
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.onSurface.withOpacity(0.54),
                         ),
                       ),
                     ],
@@ -183,8 +197,9 @@ class _AccountScreenState extends State<AccountScreen> {
                   Text(
                     "Tell us about your learning experience with Let's Speak.",
                     style: GoogleFonts.poppins(
-                      color: Theme.of(context).colorScheme.onSurface
-                          .withOpacity(0.60),
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.onSurface.withOpacity(0.60),
                       fontSize: 12,
                     ),
                   ),
@@ -218,8 +233,9 @@ class _AccountScreenState extends State<AccountScreen> {
                     decoration: InputDecoration(
                       hintText: "Write your feedback or review here...",
                       hintStyle: GoogleFonts.poppins(
-                        color: Theme.of(context).colorScheme.onSurface
-                            .withOpacity(0.38),
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.onSurface.withOpacity(0.38),
                         fontSize: 12,
                       ),
                       filled: true,
@@ -858,7 +874,9 @@ class _AccountScreenState extends State<AccountScreen> {
                     onTap: () => Get.to(
                       () => PaymentDetailsScreen(
                         isOnline: isOnline,
-                        managerPhone: _myContact(isOnline).$3, // 🌱 Stage 1 → mentor
+                        managerPhone: _myContact(
+                          isOnline,
+                        ).$3, // 🌱 Stage 1 → mentor
                       ),
                     ),
                   );
@@ -878,7 +896,9 @@ class _AccountScreenState extends State<AccountScreen> {
                         ? "$n new repl${n == 1 ? 'y' : 'ies'} — tap to read"
                         : "Can't attend, another batch, any doubt — chat",
                     trailing: n > 0 ? "$n NEW" : null,
-                    onTap: () => Get.to(() => const StageChatListScreen(side: ChatSide.student)),
+                    onTap: () => Get.to(
+                      () => const StageChatListScreen(side: ChatSide.student),
+                    ),
                   );
                 }),
                 const SizedBox(height: 11),
@@ -1023,8 +1043,10 @@ class _AccountScreenState extends State<AccountScreen> {
                           .toLowerCase() ==
                       "online";
 
-                  // 🌱 online Stage 1 (Level 1) → mentor • Stage 2+ → online manager • offline → branch
-                  final (managerTitle, managerName, managerPhone) = _myContact(isOnline);
+                  // 🌱 online Level 1 (Stage 1–2) → mentor • Level 2–3 (Stage 3–7) → online manager • offline → branch
+                  final (managerTitle, managerName, managerPhone) = _myContact(
+                    isOnline,
+                  );
 
                   return _contactCard(
                     context,
@@ -2442,10 +2464,41 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
   Worker? _profileWorker;
   Timer? _poll;
 
+  // 💳 QR + UPI ID set by admin (separate for online / offline)
+  Map<String, dynamic> payInfo = {};
+  String get _qrUrl => (payInfo['qrUrl'] ?? '').toString();
+  String get _upiId => (payInfo['upiId'] ?? '').toString();
+  String get _payeeName {
+    final n = (payInfo['payeeName'] ?? '').toString().trim();
+    return n.isEmpty ? "Let's Speak with Surendra" : n;
+  }
+
+  String get _payNote => (payInfo['note'] ?? '').toString();
+
+  Future<void> _loadPayInfo() async {
+    try {
+      final res = await http.get(
+        Uri.parse(
+          "${ApiEndpoints.baseUrl}/fee/payment-info?mode=${widget.isOnline ? 'online' : 'offline'}",
+        ),
+        headers: _authHeaders,
+      );
+      if (!mounted) return;
+      if (res.statusCode == 200) {
+        setState(
+          () => payInfo = Map<String, dynamic>.from(jsonDecode(res.body)),
+        );
+      }
+    } catch (e) {
+      debugPrint('Payment info error: $e');
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     _loadStatus();
+    _loadPayInfo();
     // ⚡ Admin verifies/rejects → server sends 'permissions_updated' → AuthController
     // refreshes the profile → this fires → status card updates by itself.
     _profileWorker = ever(auth.userData, (_) => _loadStatus(silent: true));
@@ -2988,7 +3041,9 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
               Expanded(
                 child: RefreshIndicator(
                   color: AppColors.teal,
-                  onRefresh: _loadStatus,
+                  onRefresh: () async {
+                    await Future.wait([_loadStatus(), _loadPayInfo()]);
+                  },
                   child: SingleChildScrollView(
                     physics: const AlwaysScrollableScrollPhysics(
                       parent: BouncingScrollPhysics(),
@@ -3453,37 +3508,73 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
               borderRadius: BorderRadius.circular(18),
               border: Border.all(color: AppColors.yellow, width: 3),
             ),
-            child: Image.asset(
-              "assets/images/paymentqrcode.png",
-              fit: BoxFit.contain,
-              errorBuilder: (_, __, ___) => Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(
-                      Icons.qr_code_2_rounded,
-                      size: 75,
-                      color: AppColors.navy,
-                    ),
-                    Text(
-                      "UPI Payment QR",
-                      style: GoogleFonts.poppins(
-                        color: AppColors.navy,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ],
+            child: _qrUrl.isNotEmpty
+                ? Image.network(
+                    _qrUrl,
+                    fit: BoxFit.contain,
+                    loadingBuilder: (c, w, p) => p == null
+                        ? w
+                        : const Center(
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: AppColors.teal,
+                            ),
+                          ),
+                    errorBuilder: (_, __, ___) => _assetQr(),
+                  )
+                : _assetQr(),
+          ),
+          if (_payNote.isNotEmpty) ...[
+            const SizedBox(height: 7),
+            Text(
+              _payNote,
+              textAlign: TextAlign.center,
+              style: GoogleFonts.poppins(
+                color: AppColors.teal,
+                fontSize: 10.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+          if (_upiId.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            _upiBox(isDark, textColor, secondary),
+            const SizedBox(height: 9),
+            SizedBox(
+              width: double.infinity,
+              height: 46,
+              child: ElevatedButton.icon(
+                onPressed: _payWithUpi,
+                icon: const Icon(
+                  Icons.account_balance_wallet_rounded,
+                  size: 18,
+                ),
+                label: Text(
+                  "Pay with UPI app",
+                  style: GoogleFonts.poppins(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.navy,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
                 ),
               ),
             ),
-          ),
+          ],
           const SizedBox(height: 10),
           _paymentStep(
             context,
             number: "1",
-            title: "Scan the QR",
-            subtitle: "Complete your course fee payment.",
+            title: _upiId.isNotEmpty ? "Scan the QR or tap Pay" : "Scan the QR",
+            subtitle: _upiId.isNotEmpty
+                ? "Enter the amount in your UPI app and pay."
+                : "Complete your course fee payment.",
           ),
           const SizedBox(height: 5),
           _paymentStep(
@@ -3501,6 +3592,273 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  // built-in QR (used until admin uploads one)
+  Widget _assetQr() => Image.asset(
+    "assets/images/paymentqrcode.png",
+    fit: BoxFit.contain,
+    errorBuilder: (_, __, ___) => Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(Icons.qr_code_2_rounded, size: 75, color: AppColors.navy),
+          Text(
+            "UPI Payment QR",
+            style: GoogleFonts.poppins(
+              color: AppColors.navy,
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  // UPI ID + copy button
+  Widget _upiBox(bool isDark, Color textColor, Color secondary) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 7, 5, 7),
+      decoration: BoxDecoration(
+        color: isDark ? Colors.white.withOpacity(0.05) : Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.teal.withOpacity(0.25)),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.alternate_email_rounded,
+            size: 17,
+            color: AppColors.teal,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  "UPI ID",
+                  style: GoogleFonts.poppins(
+                    color: secondary,
+                    fontSize: 9,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                SelectableText(
+                  _upiId,
+                  maxLines: 1,
+                  style: GoogleFonts.poppins(
+                    color: textColor,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          TextButton.icon(
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: _upiId));
+              Get.snackbar(
+                "Copied",
+                "UPI ID copied. Paste it in your UPI app.",
+                backgroundColor: AppColors.navy,
+                colorText: Colors.white,
+                snackPosition: SnackPosition.TOP,
+                margin: const EdgeInsets.all(12),
+                duration: const Duration(seconds: 2),
+              );
+            },
+            icon: const Icon(Icons.copy_rounded, size: 15),
+            label: Text(
+              "Copy",
+              style: GoogleFonts.poppins(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            style: TextButton.styleFrom(foregroundColor: AppColors.teal),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // 💸 "Pay with UPI app" → amount → PhonePe / Google Pay / Paytm opens
+  Future<void> _payWithUpi() async {
+    if (auth.userData['isDropout'] == true) {
+      Get.snackbar(
+        "Classes paused",
+        "No fee is due while your classes are paused. Please contact the institute to rejoin.",
+        backgroundColor: AppColors.yellow,
+        colorText: AppColors.text,
+        snackPosition: SnackPosition.TOP,
+        margin: const EdgeInsets.all(14),
+      );
+      return;
+    }
+    final suggested = _isPartial && _balance > 0
+        ? _balance
+        : (_due > 0 ? _due : 0);
+    final ctrl = TextEditingController(text: suggested > 0 ? '$suggested' : '');
+    String? error;
+
+    final amount = await Get.dialog<int>(
+      StatefulBuilder(
+        builder: (context, setDlg) {
+          final theme = Theme.of(context);
+          final textColor = theme.colorScheme.onSurface;
+          void submit() {
+            final v = int.tryParse(ctrl.text.trim()) ?? 0;
+            if (v < 1) {
+              setDlg(() => error = "Enter the amount");
+              return;
+            }
+            if (v > 100000) {
+              setDlg(() => error = "Amount looks too large");
+              return;
+            }
+            Get.back(result: v);
+          }
+
+          return AlertDialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(22),
+            ),
+            title: Text(
+              "Enter amount",
+              style: GoogleFonts.poppins(
+                fontWeight: FontWeight.w800,
+                fontSize: 17,
+              ),
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  "Paying to $_payeeName\n$_upiId",
+                  style: GoogleFonts.poppins(
+                    fontSize: 11.5,
+                    height: 1.4,
+                    color: textColor.withOpacity(0.65),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: ctrl,
+                  autofocus: true,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(6),
+                  ],
+                  onSubmitted: (_) => submit(),
+                  style: GoogleFonts.poppins(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                  ),
+                  decoration: InputDecoration(
+                    prefixText: "₹ ",
+                    prefixStyle: GoogleFonts.poppins(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                      color: textColor,
+                    ),
+                    errorText: error,
+                    hintText: "0",
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                ),
+                if (_isPartial && _balance > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      "₹$_balance left to pay",
+                      style: GoogleFonts.poppins(
+                        fontSize: 11,
+                        color: AppColors.teal,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Get.back(),
+                child: Text(
+                  "Cancel",
+                  style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
+                ),
+              ),
+              ElevatedButton(
+                onPressed: submit,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.teal,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                child: Text(
+                  "Pay now",
+                  style: GoogleFonts.poppins(fontWeight: FontWeight.w800),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    if (amount == null || !mounted) return;
+
+    final name = (auth.userData['name'] ?? '').toString().trim();
+    final note = "Course fee${name.isEmpty ? '' : ' - $name'}";
+    final uri = Uri(
+      scheme: 'upi',
+      host: 'pay',
+      queryParameters: {
+        'pa': _upiId,
+        'pn': _payeeName,
+        'am': '$amount.00',
+        'cu': 'INR',
+        'tn': note.length > 50 ? note.substring(0, 50) : note,
+      },
+    );
+
+    bool opened = false;
+    try {
+      opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {}
+    if (!mounted) return;
+    if (!opened) {
+      await Clipboard.setData(ClipboardData(text: _upiId));
+      Get.snackbar(
+        "No UPI app found",
+        "UPI ID copied. Open PhonePe / Google Pay / Paytm and pay ₹$amount to $_upiId.",
+        backgroundColor: AppColors.error,
+        colorText: Colors.white,
+        snackPosition: SnackPosition.TOP,
+        margin: const EdgeInsets.all(14),
+        duration: const Duration(seconds: 6),
+      );
+      return;
+    }
+    // back from the UPI app → remind to upload the screenshot
+    Get.snackbar(
+      "After paying",
+      "Take a screenshot of the payment, then tap \"Upload Payment Screenshot\" below.",
+      backgroundColor: AppColors.navy,
+      colorText: Colors.white,
+      snackPosition: SnackPosition.TOP,
+      margin: const EdgeInsets.all(14),
+      duration: const Duration(seconds: 7),
     );
   }
 
