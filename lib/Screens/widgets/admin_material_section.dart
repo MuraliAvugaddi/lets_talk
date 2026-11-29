@@ -53,6 +53,9 @@ class AdminMaterialSection extends StatefulWidget {
 }
 
 class _AdminMaterialSectionState extends State<AdminMaterialSection> {
+  /// 📅 month-wise stages (English Stage 5 / 6 / 7): the month the student opened
+  int? _month;
+
   @override
   void initState() {
     super.initState();
@@ -78,7 +81,7 @@ class _AdminMaterialSectionState extends State<AdminMaterialSection> {
       );
       return;
     }
-    Get.to(() => MaterialPdfScreen(title: 'Day ${m.day}: ${m.title}', file: file, stage: widget.stage));
+    Get.to(() => MaterialPdfScreen(title: '${m.dayLabel}: ${m.title}', file: file, stage: widget.stage));
   }
 
   @override
@@ -94,8 +97,18 @@ class _AdminMaterialSectionState extends State<AdminMaterialSection> {
       MaterialStore.progress.length;
       MaterialStore.saved.length;
       MaterialStore.errors.length;
-      final list = MaterialStore.itemsFor(widget.language, widget.stage);
-      if (list.isEmpty) return const SizedBox.shrink();
+      final all = MaterialStore.itemsFor(widget.language, widget.stage);
+      // 📅 English Stage 5 / 6 / 7 → Month 1 / Month 2 / Month 3 tabs
+      final int months = MaterialStore.monthsFor(widget.language, widget.stage);
+      // month-wise stages always show their month tabs (even before uploads)
+      if (all.isEmpty && months == 0) return const SizedBox.shrink();
+      int month = 0;
+      if (months > 0) {
+        final withData = all.map((m) => m.month).where((m) => m >= 1 && m <= months).toSet();
+        // default: the newest month that has lessons (or Month 1)
+        month = _month ?? (withData.isEmpty ? 1 : withData.reduce((a, b) => a > b ? a : b));
+      }
+      final list = months > 0 ? all.where((m) => m.month == month).toList() : all;
 
       final ready = list.where(MaterialStore.isSaved).length;
       final heading = widget.comingSoonStage ? 'Stage $_stageNo Lessons' : 'New & updated lessons';
@@ -141,7 +154,37 @@ class _AdminMaterialSectionState extends State<AdminMaterialSection> {
                 style: GoogleFonts.poppins(color: secondary, fontSize: 9.5),
               ),
             ],
+            if (months > 0) ...[
+              const SizedBox(height: 10),
+              _monthTabs(all, months, month, isDark: isDark, text: text, secondary: secondary, border: border),
+            ],
             const SizedBox(height: 10),
+            if (months > 0 && list.isEmpty)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 14),
+                decoration: BoxDecoration(
+                  color: surface,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: border),
+                ),
+                child: Column(
+                  children: [
+                    Icon(Icons.event_note_rounded, color: secondary, size: 26),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Month $month lessons are not uploaded yet',
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.poppins(color: text, fontSize: 12, fontWeight: FontWeight.w700),
+                    ),
+                    Text(
+                      'They appear here as soon as the institute uploads them.',
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.poppins(color: secondary, fontSize: 9.5),
+                    ),
+                  ],
+                ),
+              ),
             ...list.map(
               (m) => Padding(
                 padding: const EdgeInsets.only(bottom: 10),
@@ -152,6 +195,71 @@ class _AdminMaterialSectionState extends State<AdminMaterialSection> {
         ),
       );
     });
+  }
+
+  /// 📅 Month 1 · Month 2 · Month 3 — tap to see that month's days
+  Widget _monthTabs(
+    List<MaterialItem> all,
+    int months,
+    int selected, {
+    required bool isDark,
+    required Color text,
+    required Color secondary,
+    required Color border,
+  }) {
+    return Row(
+      children: [
+        for (var i = 1; i <= months; i++) ...[
+          if (i > 1) const SizedBox(width: 8),
+          Expanded(
+            child: Builder(builder: (_) {
+              final count = all.where((m) => m.month == i).length;
+              final on = i == selected;
+              return Material(
+                color: on
+                    ? AppColors.navy
+                    : (isDark ? AppColors.darkSurface : AppColors.surface),
+                borderRadius: BorderRadius.circular(14),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    setState(() => _month = i);
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 6),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: on ? AppColors.navy : border),
+                    ),
+                    child: Column(
+                      children: [
+                        Text(
+                          'Month $i',
+                          style: GoogleFonts.poppins(
+                            color: on ? Colors.white : text,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        Text(
+                          count == 0 ? 'coming soon' : '$count day${count == 1 ? '' : 's'}',
+                          style: GoogleFonts.poppins(
+                            color: on ? Colors.white.withValues(alpha: 0.8) : secondary,
+                            fontSize: 8.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }),
+          ),
+        ],
+      ],
+    );
   }
 
   /// Same design as the lesson cards inside the app (DAY block • title • line • "PDF lesson" • arrow)

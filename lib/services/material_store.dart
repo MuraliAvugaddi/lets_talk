@@ -15,10 +15,12 @@ import 'package:lets_talk/apis/api_headers.dart';
 import 'package:lets_talk/services/stage_access.dart';
 
 /// One PDF the admin uploaded (English / Hindi • Stage 1–7 • Day N)
+/// English Stage 5 / 6 / 7 are month-wise: Month 1 → Day 1 … (month 0 = no months)
 class MaterialItem {
   final String id;
   final String language; // English / Hindi
   final String stage; // stage6
+  final int month; // 0 = no months, 1 … 3
   final int day;
   final String title;
   final String subtitle; // short line under the title (optional)
@@ -30,6 +32,7 @@ class MaterialItem {
     required this.id,
     required this.language,
     required this.stage,
+    this.month = 0,
     required this.day,
     required this.title,
     this.subtitle = '',
@@ -42,6 +45,7 @@ class MaterialItem {
     id: '${j['id'] ?? j['_id'] ?? ''}',
     language: '${j['language'] ?? ''}',
     stage: '${j['stage'] ?? ''}'.toLowerCase().replaceAll(' ', ''),
+    month: int.tryParse('${j['month'] ?? 0}') ?? 0,
     day: int.tryParse('${j['day']}') ?? 0,
     title: '${j['title'] ?? ''}',
     subtitle: '${j['subtitle'] ?? ''}',
@@ -54,6 +58,7 @@ class MaterialItem {
     'id': id,
     'language': language,
     'stage': stage,
+    'month': month,
     'day': day,
     'title': title,
     'subtitle': subtitle,
@@ -62,7 +67,10 @@ class MaterialItem {
     'version': version,
   };
 
-  String get key => '$language|$stage|$day';
+  String get key => '$language|$stage|$month|$day';
+
+  /// "Month 2 • Day 3" / "Day 3"
+  String get dayLabel => month > 0 ? 'Month $month • Day $day' : 'Day $day';
 
   /// "2.4 MB"
   String get sizeLabel {
@@ -138,19 +146,48 @@ class MaterialStore {
 
   static String _norm(String s) => s.toLowerCase().replaceAll(' ', '');
 
-  /// admin material for one stage, Day 1 → Day N
+  /// 📅 how many months a stage has (English Stage 5 = 3, 6 = 3, 7 = 2, others 0).
+  /// The server sends the real numbers with the list; these are the defaults.
+  static final Map<String, Map<String, int>> _months = {
+    'english': {'stage5': 3, 'stage6': 3, 'stage7': 2},
+    'hindi': {},
+  };
+
+  static int monthsFor(String language, String stage) =>
+      _months[_norm(language)]?[_norm(stage)] ?? 0;
+
+  static void _readMonths(dynamic data) {
+    if (data is! Map) return;
+    data.forEach((lang, stages) {
+      if (stages is! Map) return;
+      _months[_norm('$lang')] = {
+        for (final e in stages.entries)
+          _norm('${e.key}'): int.tryParse('${e.value}') ?? 0,
+      };
+    });
+  }
+
+  /// admin material for one stage, (Month 1 →) Day 1 → Day N
   static List<MaterialItem> itemsFor(String language, String stage) {
     _loadLocal();
     final l = _norm(language), st = _norm(stage);
     final list =
         items.where((m) => _norm(m.language) == l && m.stage == st).toList()
-          ..sort((a, b) => a.day.compareTo(b.day));
+          ..sort((a, b) {
+            final c = a.month.compareTo(b.month);
+            return c != 0 ? c : a.day.compareTo(b.day);
+          });
     return list;
   }
 
+  /// one month of a month-wise stage (English Stage 5 / 6 / 7)
+  static List<MaterialItem> itemsForMonth(String language, String stage, int month) =>
+      itemsFor(language, stage).where((m) => m.month == month).toList();
+
+  /// the admin PDF for "Day N" of a stage WITHOUT months (lessons inside the app)
   static MaterialItem? itemForDay(String language, String stage, int day) {
     for (final m in itemsFor(language, stage)) {
-      if (m.day == day) return m;
+      if (m.month == 0 && m.day == day) return m;
     }
     return null;
   }
@@ -191,6 +228,7 @@ class MaterialStore {
           .timeout(const Duration(seconds: 15));
       if (res.statusCode != 200) return;
       final data = jsonDecode(res.body);
+      if (data is Map) _readMonths(data['months']);
       final list =
           (data is Map && data['materials'] is List
                   ? data['materials'] as List
@@ -269,8 +307,9 @@ class MaterialStore {
       progress[m.id] = 0;
       errors.remove(m.id);
       final dir = await _dir();
-      final safe = '${m.language}_${m.stage}_day${m.day}_v${m.version}'
-          .toLowerCase();
+      final safe =
+          '${m.language}_${m.stage}${m.month > 0 ? '_m${m.month}' : ''}_day${m.day}_v${m.version}'
+              .toLowerCase();
       final target = File('${dir.path}/$safe.pdf');
       tmp = File('${target.path}.part');
 

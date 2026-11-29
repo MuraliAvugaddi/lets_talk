@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:get/get.dart';
+import 'package:lets_talk/Screens/club/club_card.dart';
 import 'package:lets_talk/Controllers/authContoller.dart';
 import 'package:lets_talk/Controllers/connectivityController.dart';
 import 'package:lets_talk/Controllers/promoController.dart';
@@ -775,6 +776,9 @@ class _LearnScreenState extends State<LearnScreen> with WidgetsBindingObserver {
           ),
 
         if (showOnlineClasses) const SizedBox(height: 20),
+
+        // 🗣 English club of my current stage (online + offline, every section)
+        const ClubCard(language: 'English'),
 
         Row(
           crossAxisAlignment: CrossAxisAlignment.end,

@@ -82,6 +82,8 @@ class _TestScreenState extends State<TestScreen> {
   Future<void> _loadOverview(String language) async {
     final user = authController.userData;
     final userId = (user['id'] ?? user['_id'] ?? '').toString();
+    // not logged in yet / just logged out → don't call the server with no user
+    if (userId.isEmpty || (GetStorage().read('token') ?? '').toString().isEmpty) return;
     try {
       final res = await http
           .get(

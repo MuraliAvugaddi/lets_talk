@@ -89,33 +89,41 @@ class SignupStep2 extends GetView<AuthController> {
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     // ==================================================
-                    // HEADER ICON
+                    // HEADER LOGO (same logo as the welcome screen)
                     // ==================================================
                     Container(
-                      width: 68,
-                      height: 68,
+                      width: 92,
+                      height: 92,
+                      padding: const EdgeInsets.all(6),
                       decoration: BoxDecoration(
                         color: surface,
-                        shape: BoxShape.circle,
+                        borderRadius: BorderRadius.circular(24),
                         border: Border.all(color: border, width: 1),
                         boxShadow: [
                           BoxShadow(
-                            color: navy.withOpacity(0.07),
+                            color: navy.withOpacity(0.08),
                             blurRadius: 18,
                             offset: const Offset(0, 7),
                           ),
                         ],
                       ),
-                      child: Container(
-                        margin: const EdgeInsets.all(8),
-                        decoration: const BoxDecoration(
-                          color: navy,
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.school_rounded,
-                          color: yellow,
-                          size: 28,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(19),
+                        child: Image.asset(
+                          "assets/images/let'sspeak new logo with sir photo.png", // listed in pubspec.yaml
+                          fit: BoxFit.contain,
+                          errorBuilder: (context, error, stackTrace) =>
+                              Container(
+                                decoration: BoxDecoration(
+                                  color: navy,
+                                  borderRadius: BorderRadius.circular(19),
+                                ),
+                                child: const Icon(
+                                  Icons.record_voice_over_rounded,
+                                  color: yellow,
+                                  size: 36,
+                                ),
+                              ),
                         ),
                       ),
                     ),

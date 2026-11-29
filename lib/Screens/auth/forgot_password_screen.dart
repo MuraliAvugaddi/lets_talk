@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lets_talk/Controllers/authContoller.dart';
+import 'package:lets_talk/Screens/auth/country_picker.dart';
 
 class ForgotPasswordScreen extends GetView<AuthController> {
   const ForgotPasswordScreen({super.key});
@@ -246,71 +247,12 @@ class ForgotPasswordScreen extends GetView<AuthController> {
                             const SizedBox(height: 15),
 
                             // ------------------------------------------
-                            // PHONE LABEL
+                            // 🌍 PHONE (country code + number)
                             // ------------------------------------------
-                            Text(
-                              "Phone Number",
-                              style: GoogleFonts.poppins(
-                                color: text,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-
-                            const SizedBox(height: 6),
-
-                            // ------------------------------------------
-                            // PHONE INPUT
-                            // ------------------------------------------
-                            SizedBox(
-                              height: 48,
-                              child: TextField(
-                                controller: controller.forgotPhoneController,
-                                keyboardType: TextInputType.phone,
-                                maxLength: 10,
-                                style: GoogleFonts.poppins(
-                                  color: text,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                                decoration: InputDecoration(
-                                  counterText: "",
-
-                                  prefixIcon: const Icon(
-                                    Icons.phone_rounded,
-                                    color: navy,
-                                    size: 19,
-                                  ),
-
-                                  hintText: "Enter 10-digit mobile number",
-
-                                  hintStyle: GoogleFonts.poppins(
-                                    color: textSecondary.withOpacity(0.65),
-                                    fontSize: 11.5,
-                                  ),
-
-                                  filled: true,
-                                  fillColor: surfaceSoft,
-
-                                  contentPadding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 12,
-                                  ),
-
-                                  enabledBorder: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                    borderSide: const BorderSide(color: border),
-                                  ),
-
-                                  focusedBorder: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                    borderSide: const BorderSide(
-                                      color: navy,
-                                      width: 1.5,
-                                    ),
-                                  ),
-                                ),
-                              ),
+                            CountryPhoneField(
+                              country: controller.forgotCountry,
+                              controller: controller.forgotPhoneController,
+                              dark: false, // this screen is always light
                             ),
 
                             const SizedBox(height: 14),

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:get/get.dart';
+import 'package:lets_talk/Screens/club/club_card.dart';
 import 'package:lets_talk/Controllers/authContoller.dart';
 import 'package:lets_talk/Controllers/classModeController.dart';
 import 'package:lets_talk/Controllers/promoController.dart';
@@ -439,6 +440,8 @@ class _HindiMainScreenState extends State<HindiMainScreen>
                                   ],
                                 ),
                                 const SizedBox(height: 24),
+                                // 🗣 Hindi club of my current stage (all students of that stage)
+                                const ClubCard(language: 'Hindi'),
                                 _buildSectionHeader(
                                   text: text,
                                   secondary: secondary,

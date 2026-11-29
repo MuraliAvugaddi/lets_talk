@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lets_talk/Controllers/authContoller.dart';
+import 'package:lets_talk/Screens/auth/country_picker.dart';
 
 class SignupStep1 extends StatelessWidget {
   const SignupStep1({super.key});
@@ -97,21 +98,29 @@ class SignupStep1 extends StatelessWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Container(
-                          width: 25,
-                          height: 25,
-                          decoration: BoxDecoration(
-                            color: navy,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: const Icon(
-                            Icons.person_add_alt_1_rounded,
-                            color: yellow,
-                            size: 14,
+                        // 🏫 Let's Speak logo (same as the welcome screen)
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: Image.asset(
+                            "assets/images/let'sspeak new logo with sir photo.png", // listed in pubspec.yaml
+                            width: 30,
+                            height: 30,
+                            fit: BoxFit.contain,
+                            errorBuilder: (context, error, stackTrace) =>
+                                Container(
+                                  width: 30,
+                                  height: 30,
+                                  color: navy,
+                                  child: const Icon(
+                                    Icons.record_voice_over_rounded,
+                                    color: yellow,
+                                    size: 16,
+                                  ),
+                                ),
                           ),
                         ),
 
-                        const SizedBox(width: 7),
+                        const SizedBox(width: 8),
 
                         Text(
                           "Let's Speak With Surendra",
@@ -193,19 +202,10 @@ class SignupStep1 extends StatelessWidget {
                       const SizedBox(height: 15),
 
                       // PHONE NUMBER
-                      _field(
+                      // 🌍 country code (+91, +971 …) + number → OTP goes to that country
+                      CountryPhoneField(
+                        country: controller.signupCountry,
                         controller: controller.phoneController,
-                        label: 'Phone Number',
-                        hint: 'Enter your 10-digit number',
-                        icon: Icons.phone_outlined,
-                        keyboardType: TextInputType.phone,
-                        validator: (value) {
-                          if (value == null || value.trim().length < 10) {
-                            return 'Enter valid 10-digit number';
-                          }
-
-                          return null;
-                        },
                       ),
 
                       const SizedBox(height: 15),
@@ -283,47 +283,56 @@ class SignupStep1 extends StatelessWidget {
                 // =========================
                 // CONTINUE BUTTON
                 // =========================
-                Obx(() => SizedBox(
-                  width: double.infinity,
-                  height: 52,
-                  child: ElevatedButton(
-                    onPressed: controller.checkingPhone.value ? null : controller.submitStep1,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: navy,
-                      foregroundColor: Colors.white,
-                      disabledBackgroundColor: navy.withValues(alpha: 0.75),
-                      disabledForegroundColor: Colors.white,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(13),
+                Obx(
+                  () => SizedBox(
+                    width: double.infinity,
+                    height: 52,
+                    child: ElevatedButton(
+                      onPressed: controller.checkingPhone.value
+                          ? null
+                          : controller.submitStep1,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: navy,
+                        foregroundColor: Colors.white,
+                        disabledBackgroundColor: navy.withValues(alpha: 0.75),
+                        disabledForegroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(13),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          if (controller.checkingPhone.value) ...[
+                            const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                          ],
+                          Text(
+                            controller.checkingPhone.value
+                                ? 'Checking number…'
+                                : 'Continue',
+                            style: GoogleFonts.poppins(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+
+                          const SizedBox(width: 7),
+
+                          const Icon(Icons.arrow_forward_rounded, size: 18),
+                        ],
                       ),
                     ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        if (controller.checkingPhone.value) ...[
-                          const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                          ),
-                          const SizedBox(width: 10),
-                        ],
-                        Text(
-                          controller.checkingPhone.value ? 'Checking number…' : 'Continue',
-                          style: GoogleFonts.poppins(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-
-                        const SizedBox(width: 7),
-
-                        const Icon(Icons.arrow_forward_rounded, size: 18),
-                      ],
-                    ),
                   ),
-                )),
+                ),
 
                 const SizedBox(height: 16),
 

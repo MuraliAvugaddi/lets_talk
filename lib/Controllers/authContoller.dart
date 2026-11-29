@@ -12,6 +12,7 @@ import 'package:lets_talk/Screens/MainNavigationScreen.dart';
 import 'package:lets_talk/Screens/app_colors.dart';
 import 'package:lets_talk/Screens/auth/account_exists_screen.dart'; // 🚀 Added missing AppColors import
 import 'package:lets_talk/Screens/auth/otp_verification_screen.dart';
+import 'package:lets_talk/Screens/auth/country_picker.dart'; // 🌍 +91 / +971 / any country
 import 'package:lets_talk/Screens/auth/reset_password_screen.dart';
 import 'package:lets_talk/Screens/auth/signup_batch_screen.dart';
 import 'package:lets_talk/Screens/auth/signup_language_screen.dart';
@@ -58,7 +59,12 @@ var isLoading = false.obs;
 var checkingPhone = false.obs; // sign-up step 1: "already have an account?" check
 // 🔐 Phone OTP by SMS (MSG91, sent by our server — no Firebase)
 var otpToken = ''; // proof from /api/otp/verify, used once for register / reset
-var otpPhone = ''; // 10-digit number the code was sent to
+var otpPhone = ''; // number as typed (the code was sent to it)
+// 🌍 country picked on each screen (India by default)
+final signupCountry = PhoneCountry.india.obs;
+final loginCountry = PhoneCountry.india.obs;
+final forgotCountry = PhoneCountry.india.obs;
+PhoneCountry otpCountry = PhoneCountry.india; // country of the number the code was sent to
 var resendIn = 0.obs; // seconds until "Resend code" is allowed
 Timer? _resendTimer;
 var currentOtpFlow = OtpFlowType.registration.obs;
@@ -98,15 +104,6 @@ socket?.dispose();
 super.onClose();
 }
 
-String _formatPhone(String phone) {
-String clean = phone.replaceAll(RegExp(r'\D'), '');
-if (clean.length == 10) {
-return "+91$clean";
-} else if (!clean.startsWith('+')) {
-return "+$clean";
-}
-return phone;
-}
 
 void clearLocalUserData() {
 _permDebounce?.cancel();
@@ -215,10 +212,6 @@ duration: const Duration(seconds: 4),
 );
 }
 
-String _tenDigits(String phone) {
-final d = phone.replaceAll(RegExp(r'\D'), '');
-return d.length > 10 ? d.substring(d.length - 10) : d;
-}
 
 String _serverMessage(http.Response res, String fallback) {
 try {
@@ -247,10 +240,13 @@ Future<void> sendOtp({
 required String rawPhone,
 required OtpFlowType flowType,
 bool openScreen = true,
+PhoneCountry? country,
 }) async {
-final phone = _tenDigits(rawPhone);
-if (phone.length != 10) {
-Get.snackbar("Invalid number", "Enter a valid 10-digit mobile number",
+final c = country ?? otpCountry;
+final phone = c.national(rawPhone);
+final bad = c.validate(rawPhone);
+if (bad != null) {
+Get.snackbar("Invalid number", bad,
 backgroundColor: Colors.redAccent, colorText: Colors.white);
 return;
 }
@@ -262,7 +258,7 @@ final res = await http
 Uri.parse("${ApiEndpoints.baseUrl}/otp/send"),
 headers: {"Content-Type": "application/json"},
 body: jsonEncode({
-"phone": phone,
+...c.body(phone), // phone (10-digit login) + countryCode + number
 "purpose": flowType == OtpFlowType.registration ? "signup" : "reset",
 }),
 )
@@ -271,14 +267,15 @@ final data = jsonDecode(res.body);
 
 if (res.statusCode == 200) {
 otpPhone = phone;
+otpCountry = c;
 otpToken = '';
 otpController.clear();
 _startResendCountdown(int.tryParse('${data['resendIn'] ?? 60}') ?? 60);
 _listenForSmsCode(); // 📩 fills the boxes when the SMS arrives (Android)
 if (openScreen) {
-Get.to(() => OtpVerificationScreen(phoneNumber: _formatPhone(phone)));
+Get.to(() => OtpVerificationScreen(phoneNumber: c.pretty(phone)));
 } else {
-Get.snackbar("Code sent", "A new code was sent to +91 $phone",
+Get.snackbar("Code sent", "A new code was sent to ${c.pretty(phone)}",
 backgroundColor: Colors.green, colorText: Colors.white);
 }
 } else {
@@ -303,7 +300,7 @@ isLoading.value = false;
 /// "Resend code" on the OTP screen
 Future<void> resendOtp() async {
 if (resendIn.value > 0 || isLoading.value || otpPhone.isEmpty) return;
-await sendOtp(rawPhone: otpPhone, flowType: currentOtpFlow.value, openScreen: false);
+await sendOtp(rawPhone: otpPhone, flowType: currentOtpFlow.value, openScreen: false, country: otpCountry);
 }
 
 /// ✅ Check the code with OUR server → otpToken
@@ -360,7 +357,7 @@ final res = await http
 Uri.parse("${ApiEndpoints.baseUrl}/otp/verify"),
 headers: {"Content-Type": "application/json"},
 body: jsonEncode({
-"phone": otpPhone,
+...otpCountry.body(otpPhone),
 "purpose": currentOtpFlow.value == OtpFlowType.registration ? "signup" : "reset",
 "otp": otp,
 }),
@@ -406,7 +403,7 @@ Future<void> submitStep1() async {
 if (checkingPhone.value) return;
 if (signupFormKey.currentState!.validate()) {
 // 👋 number already registered? → tell them NOW (not after the OTP screen)
-final phone = _tenDigits(phoneController.text);
+final phone = signupCountry.value.national(phoneController.text);
 checkingPhone.value = true;
 bool exists = false;
 try {
@@ -414,7 +411,7 @@ final res = await http
 .post(
 Uri.parse("${ApiEndpoints.baseUrl}/otp/check-phone"),
 headers: {"Content-Type": "application/json"},
-body: jsonEncode({"phone": phone}),
+body: jsonEncode(signupCountry.value.body(phone)),
 )
 .timeout(const Duration(seconds: 12));
 if (res.statusCode == 200) exists = jsonDecode(res.body)['exists'] == true;
@@ -424,6 +421,8 @@ if (res.statusCode == 200) exists = jsonDecode(res.body)['exists'] == true;
 checkingPhone.value = false;
 }
 if (exists) {
+loginCountry.value = signupCountry.value;
+forgotCountry.value = signupCountry.value;
 Get.to(() => AccountExistsScreen(phone: phone));
 } else {
 Get.to(() => const SignupStep2());
@@ -464,6 +463,7 @@ return;
 sendOtp(
 rawPhone: phoneController.text.trim(),
 flowType: OtpFlowType.registration,
+country: signupCountry.value,
 );
 }
 
@@ -475,7 +475,7 @@ Uri.parse(ApiEndpoints.register),
 headers: {"Content-Type": "application/json"},
 body: jsonEncode({
 "name": nameController.text.trim(),
-"phone": phoneController.text.trim(),
+...signupCountry.value.body(phoneController.text.trim()), // 🌍 phone + countryCode + number
 "password": passwordController.text,
 "mode": selectedMode,
 "batchTime": selectedBatch.value,
@@ -542,7 +542,7 @@ try {
     Uri.parse(ApiEndpoints.login),
     headers: {"Content-Type": "application/json"},
     body: jsonEncode({
-      "phone": loginPhoneController.text.trim(),
+      ...loginCountry.value.body(loginPhoneController.text.trim()), // 🌍
       "password": loginPasswordController.text,
       "app": "student", // 👥 trainer's number → open the STUDENT account
     }),
@@ -589,10 +589,11 @@ try {
 }
 
 void startForgotPassword() {
-if (forgotPhoneController.text.trim().length < 10) {
+final bad = forgotCountry.value.validate(forgotPhoneController.text);
+if (bad != null) {
 Get.snackbar(
 "Error",
-"Enter a valid 10-digit phone number",
+bad,
 backgroundColor: Colors.redAccent,
 colorText: Colors.white,
 );
@@ -601,6 +602,7 @@ return;
 sendOtp(
 rawPhone: forgotPhoneController.text.trim(),
 flowType: OtpFlowType.forgotPassword,
+country: forgotCountry.value,
 );
 }
 
@@ -641,7 +643,7 @@ try {
     Uri.parse(ApiEndpoints.resetPassword),
     headers: {"Content-Type": "application/json"},
     body: jsonEncode({
-      "phone": forgotPhoneController.text.trim(),
+      ...forgotCountry.value.body(forgotPhoneController.text.trim()), // 🌍
       "newPassword": newPasswordController.text,
       "otpToken": otpToken,
       "app": "student", // 👥 only the student account's password changes

@@ -890,6 +890,12 @@ class _LiveSessionWidgetState extends State<LiveSessionWidget> {
   String get _userName =>
       (authController.userData['name'] ?? 'Student').toString();
 
+  // 🗣 Club: one room for every section / timing of this stage, no batch time
+  bool get _isClub => widget.type == 'club';
+  String get _stageLabel =>
+      'Stage ${widget.stage.replaceAll(RegExp(r'[^0-9]'), '')}';
+  String get _clubTitle => '${widget.language} $_stageLabel Club';
+
   @override
   void initState() {
     super.initState();
@@ -1107,7 +1113,9 @@ class _LiveSessionWidgetState extends State<LiveSessionWidget> {
           ],
         ),
         content: Text(
-          _ownSlot != null
+          _isClub
+              ? "The club opens when your club trainer is live. The trainer opens it during trainer hours — please try again a little later."
+              : _ownSlot != null
               ? "${_mergedInto.isNotEmpty ? "Today you join ${ClassSwitcher.label(_mergedInto)}'s class. Its trainer" : "Your trainer"} hasn't started the class yet.\nYour class time is ${_ownSlot!.shortLabel}. Please join then."
               : "${_mergedInto.isNotEmpty ? "Today you join ${ClassSwitcher.label(_mergedInto)}'s class. Its trainer" : "Your trainer"} hasn't started the class yet. Please try again when the class starts.",
           style: GoogleFonts.poppins(color: textMuted, fontSize: 13, height: 1.45),
@@ -1129,6 +1137,7 @@ class _LiveSessionWidgetState extends State<LiveSessionWidget> {
   // ⏰ Batch time: the student's own timing for this language + stage
   // ---------------------------------------------------------------------
   BatchSlot? get _ownSlot {
+    if (_isClub) return null; // 🗣 clubs: join any time
     final user = authController.userData;
     final stageKey = widget.stage.toLowerCase().replaceAll(' ', '');
     final field = widget.language.toLowerCase() == 'hindi' ? 'hindiBatch' : 'englishBatch';
@@ -1178,7 +1187,7 @@ class _LiveSessionWidgetState extends State<LiveSessionWidget> {
           onPressed: () => Get.back(),
         ),
         title: Text(
-          "${widget.language} • ${widget.stage.toUpperCase()}",
+          _isClub ? _clubTitle : "${widget.language} • ${widget.stage.toUpperCase()}",
           style: GoogleFonts.poppins(
             color: textMain,
             fontSize: 16,
@@ -1252,7 +1261,9 @@ class _LiveSessionWidgetState extends State<LiveSessionWidget> {
                       isLoading
                           ? "Joining…"
                           : inCall
-                          ? "Return to live class"
+                          ? (_isClub ? "Return to the club" : "Return to live class")
+                          : _isClub
+                          ? "Join the club"
                           : _outsideMyBatch
                           ? "Join this class (other timing)"
                           : "Join live class",
@@ -1320,7 +1331,9 @@ class _LiveSessionWidgetState extends State<LiveSessionWidget> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  inCall ? "You're in a live class" : "Live audio class",
+                  _isClub
+                      ? (inCall ? "You're in the club" : "Speaking club")
+                      : inCall ? "You're in a live class" : "Live audio class",
                   style: GoogleFonts.poppins(
                     color: Colors.white,
                     fontSize: 17,
@@ -1329,7 +1342,9 @@ class _LiveSessionWidgetState extends State<LiveSessionWidget> {
                   ),
                 ),
                 Text(
-                  "${widget.language} • ${widget.stage.toUpperCase()}",
+                  _isClub
+                      ? "$_clubTitle • all sections & timings"
+                      : "${widget.language} • ${widget.stage.toUpperCase()}",
                   style: GoogleFonts.poppins(
                     color: Colors.white.withOpacity(.75),
                     fontSize: 11.5,
@@ -1511,8 +1526,13 @@ class _LiveSessionWidgetState extends State<LiveSessionWidget> {
               "Trainer may mute everyone — speak when allowed."),
           rule(Icons.record_voice_over_rounded,
               "In speaking practice you'll see “Your turn”."),
+          if (_isClub)
+            rule(Icons.groups_rounded,
+                "Students given club access by their trainer or the admin meet here — practise speaking and improve your skill."),
           rule(Icons.phone_android_rounded,
-              "Keep the app open so attendance minutes count."),
+              _isClub
+                  ? "Club attendance is separate: minutes count while the app is open."
+                  : "Keep the app open so attendance minutes count."),
         ],
       ),
     );
@@ -1742,6 +1762,8 @@ class _StudentAudioRoomScreenState extends State<StudentAudioRoomScreen>
           "userId": widget.userId,
           "language": widget.widgetRef?.language ?? "English",
           "stage": widget.widgetRef?.stage ?? "stage1",
+          // 🗣 club → separate club attendance (no batch timing)
+          if (widget.widgetRef?.type == 'club') "type": "club",
         }),
       );
       if (res.statusCode == 200) {

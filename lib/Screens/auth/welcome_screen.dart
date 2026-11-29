@@ -65,20 +65,7 @@ class WelcomeScreen extends StatelessWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Container(
-                          width: 32,
-                          height: 32,
-                          decoration: BoxDecoration(
-                            color: navy,
-                            borderRadius: BorderRadius.circular(9),
-                          ),
-                          child: const Icon(
-                            Icons.record_voice_over_rounded,
-                            color: yellow,
-                            size: 17,
-                          ),
-                        ),
-                        const SizedBox(width: 9),
+                        // name only — the big logo is just below
                         Flexible(
                           child: FittedBox(
                             fit: BoxFit.scaleDown,

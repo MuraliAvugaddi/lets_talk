@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lets_talk/Controllers/authContoller.dart';
 import 'package:pinput/pinput.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class OtpVerificationScreen extends GetView<AuthController> {
   final String phoneNumber;
@@ -377,6 +378,44 @@ class OtpVerificationScreen extends GetView<AuthController> {
                       );
                     }),
 
+                    // ==================================================
+                    // 🅱️ PLAN B (sign-up only): SMS not coming (other country,
+                    // network problem) → the institute gives a backup code
+                    // ==================================================
+                    Obx(() {
+                      if (controller.currentOtpFlow.value != OtpFlowType.registration) {
+                        return const SizedBox.shrink();
+                      }
+                      return Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(14),
+                          onTap: () => _planB(context),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                            decoration: BoxDecoration(
+                              color: yellow.withOpacity(0.18),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: yellow.withOpacity(0.7)),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(Icons.support_agent_rounded, color: deepNavy, size: 20),
+                                const SizedBox(width: 9),
+                                Expanded(
+                                  child: Text(
+                                    "SMS not coming? Use Plan B — get the institute's code",
+                                    style: GoogleFonts.poppins(color: deepNavy, fontSize: 11, fontWeight: FontWeight.w700),
+                                  ),
+                                ),
+                                const Icon(Icons.chevron_right_rounded, color: deepNavy),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    }),
+
                     const SizedBox(height: 16),
 
                     // ==================================================
@@ -627,4 +666,70 @@ class OtpVerificationScreen extends GetView<AuthController> {
       ),
     );
   }
+
+  // 🅱️ Plan B: WhatsApp the institute → they send the backup code → type it in the boxes
+  static const String _planBWhatsApp = "917386172347"; // online manager
+
+  void _planB(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        title: Text("Plan B code",
+            style: GoogleFonts.poppins(fontWeight: FontWeight.w800, color: deepNavy, fontSize: 17)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              "If the SMS does not come (other country or network problem):",
+              style: GoogleFonts.poppins(color: text, fontSize: 12.5, height: 1.45),
+            ),
+            const SizedBox(height: 10),
+            _step("1", "Message the institute on WhatsApp."),
+            _step("2", "They send you the Plan B code."),
+            _step("3", "Type that code in the boxes and tap Verify."),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text("Close")),
+          ElevatedButton.icon(
+            onPressed: () async {
+              Navigator.pop(ctx);
+              final msg = "Hello, I am signing up in the Let's Speak app with $phoneNumber. "
+                  "The OTP SMS is not coming. Please send me the Plan B code.";
+              final uri = Uri.parse("https://wa.me/$_planBWhatsApp?text=${Uri.encodeComponent(msg)}");
+              if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+                Get.snackbar("WhatsApp", "Could not open WhatsApp. Please call +91 73861 72347.",
+                    backgroundColor: Colors.redAccent, colorText: Colors.white);
+              }
+            },
+            icon: const Icon(Icons.chat_rounded, size: 18),
+            label: const Text("WhatsApp"),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF25D366),
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _step(String n, String t) => Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            CircleAvatar(
+              radius: 10,
+              backgroundColor: teal,
+              child: Text(n, style: GoogleFonts.poppins(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800)),
+            ),
+            const SizedBox(width: 8),
+            Expanded(child: Text(t, style: GoogleFonts.poppins(color: text, fontSize: 12, height: 1.4))),
+          ],
+        ),
+      );
 }

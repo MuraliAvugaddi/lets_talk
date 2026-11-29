@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'package:lets_talk/Controllers/authContoller.dart';
+import 'package:lets_talk/Screens/auth/country_picker.dart';
 import 'package:lets_talk/Screens/auth/forgot_password_screen.dart';
 import 'package:lets_talk/Screens/auth/signup_screen1.dart';
 
@@ -269,17 +270,11 @@ class LoginScreen extends StatelessWidget {
                               // --------------------------------------
                               // PHONE
                               // --------------------------------------
-                              _buildInput(
+                              // 🌍 country code + number
+                              CountryPhoneField(
+                                country: controller.loginCountry,
                                 controller: controller.loginPhoneController,
-                                label: "Phone Number",
-                                hint: "10-digit phone number",
-                                icon: Icons.phone_outlined,
-                                keyboardType: TextInputType.phone,
-                                text: text,
-                                secondary: secondary,
-                                soft: soft,
-                                border: border,
-                                smallScreen: smallScreen,
+                                dark: isDark,
                               ),
 
                               SizedBox(height: verySmallScreen ? 11 : 14),
@@ -602,23 +597,28 @@ class LoginScreen extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Center(
-            child: Container(
-              width: 23,
-              height: 23,
-              decoration: BoxDecoration(
+          // 🏫 Let's Speak logo (same as the welcome screen)
+          ClipRRect(
+            borderRadius: BorderRadius.circular(7),
+            child: Image.asset(
+              "assets/images/let'sspeak new logo with sir photo.png", // listed in pubspec.yaml
+              width: 28,
+              height: 28,
+              fit: BoxFit.contain,
+              errorBuilder: (context, error, stackTrace) => Container(
+                width: 28,
+                height: 28,
                 color: navy,
-                borderRadius: BorderRadius.circular(7),
-              ),
-              child: const Icon(
-                Icons.auto_awesome_rounded,
-                color: yellow,
-                size: 13,
+                child: const Icon(
+                  Icons.record_voice_over_rounded,
+                  color: yellow,
+                  size: 15,
+                ),
               ),
             ),
           ),
 
-          const SizedBox(width: 6),
+          const SizedBox(width: 7),
 
           Text(
             "Let's Speak With Surendra",
