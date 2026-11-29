@@ -47,6 +47,10 @@ class ClubInfo {
   );
 
   String get stageLabel => 'Stage ${stage.replaceAll(RegExp(r'[^0-9]'), '')}';
+
+  /// card title: "Club-3 | English" / "Club-3 | Hindi"
+  String get cardTitle =>
+      'Club-${stage.replaceAll(RegExp(r'[^0-9]'), '')} | ${language.toLowerCase() == 'hindi' ? 'Hindi' : 'English'}';
 }
 
 /// 🗣 SPEAKING CLUB card on the English / Hindi home screen.
@@ -253,7 +257,7 @@ class _ClubCardState extends State<ClubCard> with WidgetsBindingObserver {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              c.title,
+                              c.cardTitle, // "Club-3 | English"
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: GoogleFonts.poppins(
