@@ -72,7 +72,7 @@
         <service
             android:name=".ClassAudioService"
             android:exported="false"
-            android:stopWithTask="true"
+            android:stopWithTask="false"
             android:foregroundServiceType="microphone|mediaPlayback" />
 
         <!-- ⏰ Class reminders: show scheduled notifications + keep them after a phone restart -->

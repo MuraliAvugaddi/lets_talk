@@ -14,8 +14,7 @@ import 'package:lets_talk/Screens/app_colors.dart';
 const double instituteLat = 17.729417;
 const double instituteLng = 83.312231;
 
-const double allowedRadius =
-    40.0; // Optimized radius: covers classroom & handles indoor GPS drift
+const double allowedRadius = 100.0; // same as the server (indoor GPS can be 30–60 m off)
 
 class StageAttendanceWidget extends StatefulWidget {
   final String stageName;

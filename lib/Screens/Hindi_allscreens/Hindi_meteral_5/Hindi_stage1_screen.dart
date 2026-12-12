@@ -583,8 +583,8 @@ class _HindiStage1ScreenState extends State<HindiStage1Screen> {
 
 // --- STAGE ATTENDANCE WIDGET ---
 const double instituteLat = 17.729417;
-const double instituteLng = 83.32231;
-const double allowedRadius = 40.0;
+const double instituteLng = 83.312231;
+const double allowedRadius = 100.0; // same as the server (indoor GPS can be 30–60 m off)
 
 class StageAttendanceWidget extends StatefulWidget {
   final String stageName;

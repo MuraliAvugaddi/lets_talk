@@ -23,6 +23,7 @@ import 'package:lets_talk/Screens/Hindi_allscreens/Hindi_meteral_5/Hindi_stage5_
 import 'package:lets_talk/Screens/Hindi_allscreens/Hindi_meteral_5/Hindi_stage6_screen.dart';
 import 'package:lets_talk/Screens/Hindi_allscreens/Hindi_meteral_5/Hindi_stage7_screen.dart';
 import 'package:lets_talk/Screens/widgets/assembly_join_screen.dart';
+import 'package:lets_talk/Screens/widgets/web_app_link_card.dart'; // 💻 app.speakwithsurendra.com
 import 'package:lets_talk/Screens/app_colors.dart';
 
 // --- HINDI ONLINE STAGE SCREENS ---
@@ -507,6 +508,8 @@ class _HindiMainScreenState extends State<HindiMainScreen>
                                       ],
                                     ),
                                   ),
+                                // 💻 same app in the browser (laptop / computer)
+                                const WebAppLinkCard(),
                               ],
                             ),
                           ),

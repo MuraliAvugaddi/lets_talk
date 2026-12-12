@@ -2451,6 +2451,25 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
   int get _due => _int(fee['feeAmountDue']);
   int get _balance => _int(fee['feeBalance']);
 
+  // 🧾 screenshots waiting for the manager. UPI limit → pay ₹2,000 + ₹700 and
+  // send BOTH screenshots (the student says the amount of each one).
+  static const int _feePerCourse = 2700;
+  List<Map<String, dynamic>> get _pending {
+    final raw = fee['feePending'];
+    if (raw is! List) return const [];
+    return raw
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .where((e) => '${e['url'] ?? ''}'.isNotEmpty)
+        .toList();
+  }
+
+  int get _maxPending => _int(fee['maxPending']); // 0 = older server (one screenshot)
+  bool get _canAddMore =>
+      _isPending && _maxPending > 1 && _pending.length < _maxPending;
+  int get _claimed => _pending.fold(0, (t, p) => t + _int(p['amount']));
+  String _rupees(int v) => '₹${NumberFormat.decimalPattern('en_IN').format(v)}';
+
   /// student has English AND Hindi → can send ONE screenshot for both
   bool get _hasBothCourses {
     bool anyOn(dynamic m) => m is Map && m.values.any((v) => v == true);
@@ -2571,7 +2590,8 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
     return last.isEmpty ? null : last;
   }
 
-  Future<void> _startUpload() async {
+  /// [add] = one more screenshot next to the one(s) waiting (₹2,000 sent, now the ₹700)
+  Future<void> _startUpload({bool add = false}) async {
     // 🚪 dropout → classes paused, no fee is taken
     if (auth.userData['isDropout'] == true) {
       Get.snackbar(
@@ -2589,12 +2609,22 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
       imageQuality: 75,
     );
     if (image == null || !mounted) return;
-    final language = await _askLanguage(image);
-    if (language == null || !mounted) return;
-    await _upload(image, language);
+    final choice = await _askLanguage(image, add: add);
+    if (choice == null || !mounted) return;
+    await _upload(
+      image,
+      '${choice['language']}',
+      amount: _int(choice['amount']),
+      add: add,
+    );
   }
 
-  Future<void> _upload(XFile image, String language) async {
+  Future<void> _upload(
+    XFile image,
+    String language, {
+    int amount = 0,
+    bool add = false,
+  }) async {
     setState(() => uploading = true);
     try {
       final request = http.MultipartRequest(
@@ -2604,6 +2634,8 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
       request.headers.addAll(_authHeaders);
       request.fields['userId'] = _userId;
       request.fields['language'] = language;
+      if (amount > 0) request.fields['amount'] = '$amount'; // 💰 what is in this screenshot
+      if (add) request.fields['add'] = '1'; // keep the screenshot(s) already sent
       request.files.add(
         await http.MultipartFile.fromPath(
           'screenshot',
@@ -2621,7 +2653,9 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
         );
         Get.snackbar(
           "Uploaded ✅",
-          "${_courseText(language)} fee screenshot sent. The manager will verify it shortly.",
+          amount > 0
+              ? "${_rupees(amount)} screenshot sent (${_courseText(language)}). The manager will verify it shortly."
+              : "${_courseText(language)} fee screenshot sent. The manager will verify it shortly.",
           backgroundColor: AppColors.success,
           colorText: Colors.white,
           snackPosition: SnackPosition.TOP,
@@ -2653,7 +2687,8 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
     }
   }
 
-  Future<void> _delete() async {
+  /// [index] = only that screenshot (when 2–3 are waiting); null = all
+  Future<void> _delete({int? index}) async {
     final ok = await Get.dialog<bool>(
       AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
@@ -2691,7 +2726,9 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
     setState(() => deleting = true);
     try {
       final res = await http.delete(
-        Uri.parse("${ApiEndpoints.baseUrl}/fee/my-screenshot?userId=$_userId"),
+        Uri.parse(
+          "${ApiEndpoints.baseUrl}/fee/my-screenshot?userId=$_userId${index == null ? '' : '&index=$index'}",
+        ),
         headers: _authHeaders,
       );
       if (!mounted) return;
@@ -2730,15 +2767,81 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
   // ---------------------------------------------------------------
   // "English or Hindi?" sheet (with a preview of the chosen screenshot)
   // ---------------------------------------------------------------
-  Future<String?> _askLanguage(XFile image) {
+  /// → {'language': 'English', 'amount': 2000}
+  Future<Map<String, dynamic>?> _askLanguage(XFile image, {bool add = false}) {
     String? picked = _defaultLanguage();
+    int amountPick = 0; // chosen chip (0 = none yet)
+    bool other = false; // "Other amount" → type it
+    final otherCtrl = TextEditingController();
 
-    return Get.bottomSheet<String>(
+    // 💰 amounts to tap: the rest of the fee first, then full / ₹2,000 / ₹700 (UPI limit)
+    List<int> suggestions() {
+      final courses = picked == 'Both' ? 2 : 1;
+      final full = _due > 0 && _balance > 0 ? _balance : _feePerCourse * courses;
+      final rest = full - (add ? _claimed : 0);
+      final out = <int>[];
+      void put(int v) {
+        if (v > 0 && v <= full && !out.contains(v)) out.add(v);
+      }
+
+      put(rest);
+      put(full);
+      put(2000);
+      put(700);
+      return out;
+    }
+
+    int chosenAmount() =>
+        other ? (int.tryParse(otherCtrl.text.trim()) ?? 0) : amountPick;
+
+    return Get.bottomSheet<Map<String, dynamic>>(
       StatefulBuilder(
         builder: (context, setSheet) {
           final theme = Theme.of(context);
           final isDark = theme.brightness == Brightness.dark;
           final textColor = theme.colorScheme.onSurface;
+          final amounts = suggestions();
+          if (!other && amountPick == 0 && amounts.isNotEmpty) {
+            amountPick = amounts.first; // most likely amount already selected
+          }
+          if (!other && amountPick > 0 && !amounts.contains(amountPick)) {
+            amountPick = amounts.isEmpty ? 0 : amounts.first;
+          }
+          final amount = chosenAmount();
+
+          Widget amountChip(String label, bool selected, VoidCallback onTap) {
+            return InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: onTap,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 150),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: selected
+                      ? AppColors.teal.withOpacity(0.14)
+                      : (isDark ? AppColors.darkSurface2 : AppColors.surfaceSoft),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: selected
+                        ? AppColors.teal
+                        : AppColors.teal.withOpacity(0.15),
+                    width: selected ? 1.8 : 1,
+                  ),
+                ),
+                child: Text(
+                  label,
+                  style: GoogleFonts.poppins(
+                    color: selected ? AppColors.teal : textColor,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            );
+          }
 
           Widget option(String lang, String emoji, String sub) {
             final selected = picked == lang;
@@ -2861,6 +2964,68 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
                         ],
                       ],
                     ),
+                    const SizedBox(height: 16),
+                    // 💰 how much money is in THIS screenshot
+                    Text(
+                      'How much is in this screenshot?',
+                      style: GoogleFonts.poppins(
+                        color: textColor,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      add
+                          ? 'Already sent: ${_rupees(_claimed)}. Choose the amount of this new screenshot.'
+                          : 'UPI limit? Pay in parts (e.g. ₹2,000 + ₹700) and upload each screenshot.',
+                      style: GoogleFonts.poppins(
+                        color: textColor.withOpacity(0.6),
+                        fontSize: 11,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final v in amounts)
+                          amountChip(
+                            _rupees(v),
+                            !other && amountPick == v,
+                            () => setSheet(() {
+                              other = false;
+                              amountPick = v;
+                            }),
+                          ),
+                        amountChip(
+                          'Other amount',
+                          other,
+                          () => setSheet(() => other = true),
+                        ),
+                      ],
+                    ),
+                    if (other) ...[
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: otherCtrl,
+                        autofocus: true,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                        onChanged: (_) => setSheet(() {}),
+                        style: GoogleFonts.poppins(
+                          color: textColor,
+                          fontWeight: FontWeight.w700,
+                        ),
+                        decoration: InputDecoration(
+                          prefixText: '₹ ',
+                          hintText: 'Amount you paid in this screenshot',
+                          isDense: true,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 14),
                     Row(
                       children: [
@@ -2927,9 +3092,14 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
                         Expanded(
                           flex: 2,
                           child: ElevatedButton.icon(
-                            onPressed: picked == null
+                            onPressed: (picked == null || amount <= 0)
                                 ? null
-                                : () => Get.back(result: picked),
+                                : () => Get.back(
+                                    result: {
+                                      'language': picked,
+                                      'amount': amount,
+                                    },
+                                  ),
                             icon: const Icon(
                               Icons.cloud_upload_rounded,
                               size: 18,
@@ -2937,9 +3107,9 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
                             label: Text(
                               picked == null
                                   ? 'Choose a course'
-                                  : picked == 'Both'
-                                  ? 'Upload for both'
-                                  : 'Upload for $picked',
+                                  : amount <= 0
+                                  ? 'Choose the amount'
+                                  : 'Upload ${_rupees(amount)}',
                               style: GoogleFonts.poppins(
                                 fontWeight: FontWeight.w800,
                                 fontSize: 13,
@@ -3083,9 +3253,14 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
                         width: double.infinity,
                         height: 48,
                         child: ElevatedButton.icon(
-                          onPressed: (uploading || deleting)
+                          onPressed:
+                              (uploading ||
+                                  deleting ||
+                                  (_isPending &&
+                                      _maxPending > 1 &&
+                                      !_canAddMore))
                               ? null
-                              : _startUpload,
+                              : () => _startUpload(add: _canAddMore),
                           icon: uploading
                               ? const SizedBox(
                                   width: 18,
@@ -3104,6 +3279,10 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
                           label: Text(
                             uploading
                                 ? "Uploading…"
+                                : _canAddMore
+                                ? "Add Another Screenshot"
+                                : (_isPending && _maxPending > 1)
+                                ? "Waiting for check • ${_pending.length} sent"
                                 : _isPartial
                                 ? "Upload Screenshot • ₹$_balance Left"
                                 : (_hasScreenshot
@@ -3130,11 +3309,15 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        _isPartial
+                        _canAddMore
+                            ? "Paid in parts (UPI limit)? Add each screenshot, e.g. the ₹700."
+                            : (_isPending && _maxPending > 1)
+                            ? "The manager will check your screenshots soon."
+                            : _isPartial
                             ? "Pay the ₹$_balance left, then upload that screenshot."
                             : _hasScreenshot
                             ? "A new upload replaces your current screenshot."
-                            : "You'll choose the course after picking the screenshot.",
+                            : "You'll choose the course and amount after picking the screenshot.",
                         textAlign: TextAlign.center,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -3238,9 +3421,17 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
     final String note = _isVerified
         ? "Your fee for this month is verified. Thank you!"
         : _isPartial
-        ? "₹$_paid received of ₹$_due. ₹$_balance is left — pay it and upload that screenshot."
+        ? ((fee['feeRejectReason'] ?? '').toString().trim().isNotEmpty
+              // 🗑 the manager removed a wrong screenshot
+              ? "Removed by the manager: ${(fee['feeRejectReason'] ?? '').toString().trim()}. ₹$_paid received of ₹$_due — pay the ₹$_balance left and upload that screenshot."
+              : "₹$_paid received of ₹$_due. ₹$_balance is left — pay it and upload that screenshot.")
         : _isRejected
-        ? "The manager rejected this screenshot. Delete it and upload the correct one."
+        ? ((fee['feeRejectReason'] ?? '').toString().trim().isNotEmpty
+              // ✉️ the manager's reason ("Screenshot is not clear" …)
+              ? "Not accepted: ${(fee['feeRejectReason'] ?? '').toString().trim()}. Delete it and upload the correct one."
+              : "The manager rejected this screenshot. Delete it and upload the correct one.")
+        : _pending.length > 1
+        ? "${_pending.length} screenshots sent (${_rupees(_claimed)}). The manager will check them soon. Wrong one? Delete just that one below."
         : "The manager will check it soon. Wrong screenshot? Delete it and upload again.";
     final lang = (fee['feeLanguage'] ?? '').toString();
     final submitted = DateTime.tryParse(
@@ -3374,13 +3565,19 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
               ),
             ),
           ],
-          if (canDelete) ...[
+          // 🧾 2–3 screenshots waiting (₹2,000 + ₹700): each with its amount + delete
+          if (_isPending && _pending.length > 1) ...[
+            const SizedBox(height: 10),
+            for (var i = 0; i < _pending.length; i++)
+              _pendingRow(context, i, _pending[i]),
+          ],
+          if (canDelete && !(_isPending && _pending.length > 1)) ...[
             const SizedBox(height: 10),
             Row(
               children: [
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed: (deleting || uploading) ? null : _delete,
+                    onPressed: (deleting || uploading) ? null : () => _delete(),
                     icon: deleting
                         ? const SizedBox(
                             width: 14,
@@ -3434,6 +3631,87 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
             ),
           ],
         ],
+      ),
+    );
+  }
+
+  /// one waiting screenshot: picture · "Screenshot 2 • ₹700" · 🗑
+  Widget _pendingRow(BuildContext context, int i, Map<String, dynamic> p) {
+    final textColor = Theme.of(context).colorScheme.onSurface;
+    final url = '${p['url'] ?? ''}';
+    final amount = _int(p['amount']);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.all(7),
+      decoration: BoxDecoration(
+        color: textColor.withOpacity(0.04),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          GestureDetector(
+            onTap: () => _openImage(url),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: Image.network(
+                url,
+                width: 40,
+                height: 52,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => SizedBox(
+                  width: 40,
+                  height: 52,
+                  child: Icon(
+                    Icons.broken_image_outlined,
+                    color: textColor.withOpacity(0.4),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              amount > 0
+                  ? 'Screenshot ${i + 1}  •  ${_rupees(amount)}'
+                  : 'Screenshot ${i + 1}',
+              style: GoogleFonts.poppins(
+                color: textColor,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Delete this screenshot',
+            onPressed: (deleting || uploading) ? null : () => _delete(index: i),
+            icon: const Icon(
+              Icons.delete_outline_rounded,
+              color: AppColors.error,
+              size: 20,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _openImage(String url) {
+    if (url.isEmpty) return;
+    Get.to(
+      () => Scaffold(
+        backgroundColor: Colors.black,
+        appBar: AppBar(
+          backgroundColor: Colors.black,
+          foregroundColor: Colors.white,
+          elevation: 0,
+        ),
+        body: Center(
+          child: InteractiveViewer(
+            maxScale: 4,
+            child: Image.network(url, fit: BoxFit.contain),
+          ),
+        ),
       ),
     );
   }

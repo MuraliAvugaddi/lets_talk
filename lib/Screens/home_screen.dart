@@ -11,6 +11,7 @@ import 'package:lets_talk/Controllers/connectivityController.dart';
 import 'package:lets_talk/Controllers/promoController.dart';
 import 'package:lets_talk/Controllers/classModeController.dart';
 import 'package:lets_talk/Screens/widgets/assembly_join_screen.dart';
+import 'package:lets_talk/Screens/widgets/web_app_link_card.dart'; // 💻 app.speakwithsurendra.com
 import 'package:lets_talk/Screens/app_colors.dart';
 import 'package:lets_talk/services/app_update_checker.dart';
 import 'package:lets_talk/services/class_reminder.dart';
@@ -851,6 +852,9 @@ class _LearnScreenState extends State<LearnScreen> with WidgetsBindingObserver {
             ),
           ),
         ),
+
+        // 💻 same app in the browser (laptop / computer)
+        const WebAppLinkCard(),
       ],
     );
   }
