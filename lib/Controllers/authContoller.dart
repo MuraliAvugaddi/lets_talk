@@ -24,6 +24,7 @@ import 'package:lets_talk/services/class_reminder.dart'; // ⏰ class reminders
 import 'package:lets_talk/services/push_service.dart'; // 🔔 notifications
 import 'package:socket_io_client/socket_io_client.dart' as IO;
 import 'package:smart_auth/smart_auth.dart'; // 📩 Android: read the OTP SMS automatically
+import 'package:lets_talk/Screens/widgets/stream_name.dart'; // 🧩 A → Stream E1
 
 
 enum OtpFlowType { registration, forgotPassword }
@@ -764,7 +765,7 @@ String _sig(dynamic v) => v == null ? '' : jsonEncode(v);
     return ("Class timing updated", "The institute changed your class timing. Check your home screen.");
   }
   if ((b['onlineSection'] ?? '') != (a['onlineSection'] ?? '') && !selfChange) {
-    return ("Section updated", "You are now in Section ${a['onlineSection']}.");
+    return ("Stream updated", "You are now in ${streamName(a['onlineSection'])}.");
   }
   return null; // e.g. fee screenshot status, same data again → quiet
 }

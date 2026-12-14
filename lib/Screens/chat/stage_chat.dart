@@ -9,6 +9,7 @@ import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:lets_talk/apis/api_endpoint.dart';
 import 'package:lets_talk/apis/api_headers.dart';
+import 'package:lets_talk/Screens/widgets/stream_name.dart'; // 🧩 A → Stream E1
 
 // =====================================================================
 // 💬 STAGE CHAT — student ↔ trainer ↔ manager (replaces the request forms)
@@ -590,9 +591,9 @@ class _StageChatListScreenState extends State<StageChatListScreen> {
                 for (var n = 1; n <= 7; n++) 'stage$n': 'Stage $n',
               }, (v) => _fStage = v),
               if (_fMode != 'offline' && _fLang != 'Hindi')
-                _pick(context, Icons.groups_rounded, 'Section', _fSection, {
-                  '': 'All sections',
-                  for (final s in _sections) s: 'Section $s',
+                _pick(context, Icons.groups_rounded, 'Stream', _fSection, {
+                  '': 'All streams',
+                  for (final s in _sections) s: streamName(s),
                 }, (v) => _fSection = v),
               if (_fLang.isNotEmpty ||
                   _fMode.isNotEmpty ||

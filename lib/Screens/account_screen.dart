@@ -78,8 +78,6 @@ class _AccountScreenState extends State<AccountScreen> {
     return ("Online Manager", "Online Support", onlineManagerPhone);
   }
 
-  final String techSupportPhone = "9398315945";
-
   // 🔒 Privacy policy (same link as in App Store Connect / Play Console)
   static const String privacyPolicyUrl =
       "https://sites.google.com/view/lets-speak-privacy-policy/home";
@@ -2237,20 +2235,6 @@ class _AccountScreenState extends State<AccountScreen> {
               "Hello $managerTitle, I am ${controller.userData['name'] ?? 'Student'}. I need assistance.",
             ),
           ),
-          Divider(
-            height: 22,
-            color: Theme.of(context).dividerColor.withOpacity(0.7),
-          ),
-          _buildContactRow(
-            role: "Technical App Support",
-            name: "System Engineer",
-            phone: techSupportPhone,
-            onCall: () => _makePhoneCall(techSupportPhone),
-            onWhatsApp: () => _openWhatsApp(
-              techSupportPhone,
-              "Hello Developer, I am experiencing an issue on the Let's Speak Mobile App.",
-            ),
-          ),
         ],
       ),
     );
@@ -2464,7 +2448,8 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
         .toList();
   }
 
-  int get _maxPending => _int(fee['maxPending']); // 0 = older server (one screenshot)
+  int get _maxPending =>
+      _int(fee['maxPending']); // 0 = older server (one screenshot)
   bool get _canAddMore =>
       _isPending && _maxPending > 1 && _pending.length < _maxPending;
   int get _claimed => _pending.fold(0, (t, p) => t + _int(p['amount']));
@@ -2634,8 +2619,10 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
       request.headers.addAll(_authHeaders);
       request.fields['userId'] = _userId;
       request.fields['language'] = language;
-      if (amount > 0) request.fields['amount'] = '$amount'; // 💰 what is in this screenshot
-      if (add) request.fields['add'] = '1'; // keep the screenshot(s) already sent
+      if (amount > 0)
+        request.fields['amount'] = '$amount'; // 💰 what is in this screenshot
+      if (add)
+        request.fields['add'] = '1'; // keep the screenshot(s) already sent
       request.files.add(
         await http.MultipartFile.fromPath(
           'screenshot',
@@ -2777,7 +2764,9 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
     // 💰 amounts to tap: the rest of the fee first, then full / ₹2,000 / ₹700 (UPI limit)
     List<int> suggestions() {
       final courses = picked == 'Both' ? 2 : 1;
-      final full = _due > 0 && _balance > 0 ? _balance : _feePerCourse * courses;
+      final full = _due > 0 && _balance > 0
+          ? _balance
+          : _feePerCourse * courses;
       final rest = full - (add ? _claimed : 0);
       final out = <int>[];
       void put(int v) {
@@ -2822,7 +2811,9 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
                 decoration: BoxDecoration(
                   color: selected
                       ? AppColors.teal.withOpacity(0.14)
-                      : (isDark ? AppColors.darkSurface2 : AppColors.surfaceSoft),
+                      : (isDark
+                            ? AppColors.darkSurface2
+                            : AppColors.surfaceSoft),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
                     color: selected
@@ -3010,7 +3001,9 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
                         controller: otherCtrl,
                         autofocus: true,
                         keyboardType: TextInputType.number,
-                        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                        ],
                         onChanged: (_) => setSheet(() {}),
                         style: GoogleFonts.poppins(
                           color: textColor,

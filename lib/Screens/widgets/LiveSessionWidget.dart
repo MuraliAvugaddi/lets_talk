@@ -20,6 +20,7 @@ import 'package:lets_talk/Controllers/assemblyCallController.dart'; // Sir's spe
 import 'package:lets_talk/apis/api_endpoint.dart';
 import 'package:lets_talk/apis/batch_slots.dart';
 import 'package:lets_talk/Screens/app_colors.dart';
+import 'package:lets_talk/Screens/widgets/stream_name.dart'; // 🧩 A → Stream E1
 
 // =========================================================================
 // 🌐 HELPERS
@@ -596,11 +597,11 @@ class ClassSwitcher {
 
   static bool isSwitching(Call call) => identical(call, _switchingFrom);
 
-  /// "Section A" (English section merge) or "Stage 1" (Hindi stage merge)
+  /// "Stream E1" (English stream merge) or "Stage 1" (Hindi stage merge)
   static String label(String into) {
     final u = into.toUpperCase().trim();
     if (u.startsWith('STAGE')) return 'Stage ${u.replaceAll(RegExp(r'[^0-9]'), '')}';
-    return 'Section $u';
+    return streamName(u);
   }
 
   static String _norm(Object? v) => (v ?? '').toString().toLowerCase().replaceAll(' ', '');
@@ -1479,7 +1480,7 @@ class _LiveSessionWidgetState extends State<LiveSessionWidget> {
                 ),
                 Text(
                   _isClub
-                      ? "$_clubTitle • all sections & timings"
+                      ? "$_clubTitle • all streams & timings"
                       : "${widget.language} • ${widget.stage.toUpperCase()}",
                   style: GoogleFonts.poppins(
                     color: Colors.white.withOpacity(.75),

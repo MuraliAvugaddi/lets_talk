@@ -421,7 +421,14 @@ class ClassPipView extends StatelessWidget {
                   ),
                 ),
               ),
-              if (pip || tiny) const Positioned.fill(child: _PipCard()),
+              // 📺 the card ONLY when the window really is small. If the app comes
+              // back full-screen but still thinks "small window" (small window was
+              // swiped away → Android never said "closed"), show the normal app.
+              if (tiny ||
+                  (pip &&
+                      (box.maxHeight < _lastBig.height * 0.75 ||
+                          box.maxWidth < _lastBig.width * 0.75)))
+                const Positioned.fill(child: _PipCard()),
             ],
           );
         },
