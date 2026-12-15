@@ -12,6 +12,7 @@ import 'package:lets_talk/Screens/home_screen.dart' show UpdateController;
 import 'package:lets_talk/services/app_update_checker.dart';
 import 'package:lets_talk/services/class_reminder.dart';
 import 'package:lets_talk/services/stage_access.dart';
+import 'package:lets_talk/Screens/widgets/course_completed.dart'; // 🎓
 import 'package:lets_talk/services/material_store.dart';
 import 'package:lets_talk/Screens/chat/stage_chat.dart'; // 💬 chat with my trainer
 import 'package:lets_talk/Screens/stage_messages_screen.dart';
@@ -418,6 +419,10 @@ class _HindiMainScreenState extends State<HindiMainScreen>
                                   unlocked: _unlockedCount(),
                                 ),
                                 const SizedBox(height: 20),
+                                // 🎓 course completed → celebration card instead of "join class"
+                                if (StageAccess.completed(authController.userData, 'Hindi'))
+                                  const CourseCompletedCard(language: 'Hindi')
+                                else
                                 _buildOnlineCard(
                                   context,
                                   isDark: isDark,

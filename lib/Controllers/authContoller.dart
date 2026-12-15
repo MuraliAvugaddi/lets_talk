@@ -153,6 +153,7 @@ socket!.onConnect((_) {
   fetchNotice(); // anything posted while we were offline
 });
 
+
 socket!.onReconnect((_) {
   debugPrint("🔄 Reconnected to Socket.io server");
   socket!.emit('join_user_room', userId.toString());
@@ -735,6 +736,13 @@ String _sig(dynamic v) => v == null ? '' : jsonEncode(v);
   }
   if (b['isDropout'] == true && a['isDropout'] != true) {
     return ("Welcome back! 🎉", "Your classes are open again.");
+  }
+  // 🎓 course completed (English / Hindi)
+  for (final lang in const ['English', 'Hindi']) {
+    final k = lang == 'Hindi' ? 'hindiCompletedAt' : 'englishCompletedAt';
+    if ((b[k] ?? '').toString().isEmpty && (a[k] ?? '').toString().isNotEmpty) {
+      return ("$lang course completed 🎓", "Congratulations! All 7 stages' study material stays open for you.");
+    }
   }
   // 🎓 promoted: a stage became "finished" and a new stage opened
   final doneBefore = _stagesOn(b['englishDone']) + _stagesOn(b['hindiDone']);

@@ -90,16 +90,11 @@ flutter:
   # the material Icons class.
   uses-material-design: true
   
-
   # To add assets to your application, add an assets section, like this:
   assets:
     - assets/images/Frame icon.png
     - assets/images/icon final one i full exitig.png
     - assets/images/let'sspeak new logo with sir photo.png
-    - assets/images/paymentqrcode.png
-    - assets/images/final lets speak icon.png
-    - assets/images/let's speak icon in.png
-    - assets/images/navy blue logo let's speak.png
     - assets/images/satge1/Day-2_English_ST-1_(Past Be).pdf
     - assets/images/satge1/Day-3_English_ST-1 (Past Be).pdf
     - assets/images/satge1/Day-4_English_ST-1 (Pre Be).pdf

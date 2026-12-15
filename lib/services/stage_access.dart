@@ -30,6 +30,20 @@ class StageAccess {
   static bool material(Map user, String language, String stageKey) =>
       _map(user[_accessKey(language)])[stageKey] == true || _map(user[_doneKey(language)])[stageKey] == true;
 
+  /// 🎓 Course completed (date saved, or Stage 7 finished and nothing current)
+  static bool completed(Map user, String language) {
+    if (isDropout(user)) return false;
+    final at = user[language == 'Hindi' ? 'hindiCompletedAt' : 'englishCompletedAt'];
+    if (at != null && at.toString().isNotEmpty) return true;
+    final access = _map(user[_accessKey(language)]);
+    return _map(user[_doneKey(language)])['stage7'] == true && !access.values.any((v) => v == true);
+  }
+
+  /// when the course was completed (null = not saved / not completed)
+  static DateTime? completedAt(Map user, String language) =>
+      DateTime.tryParse((user[language == 'Hindi' ? 'hindiCompletedAt' : 'englishCompletedAt'] ?? '').toString())
+          ?.toLocal();
+
   /// "Stage 1" / "stage1" / 1 → "stage1"
   static String key(dynamic stage) {
     final n = RegExp(r'\d').firstMatch(stage.toString())?.group(0) ?? '1';

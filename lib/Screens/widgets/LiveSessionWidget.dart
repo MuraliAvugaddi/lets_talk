@@ -253,6 +253,7 @@ class GlobalAudioOverlayController {
     );
 
     overlayState.insert(_overlayEntry!);
+    _watchAppLeave(); // 📲 left the app while minimized → come back to the CLASS screen
 
     // ⚡ The class screen is closed while minimized, so watch the class HERE:
     // trainer ends / removes the student → close the bubble at once.
@@ -338,7 +339,63 @@ class GlobalAudioOverlayController {
     WakelockPlus.disable();
   }
 
+  // -----------------------------------------------------------------------
+  // 📲 BACK TO THE CLASS SCREEN AFTER LEAVING THE APP
+  // Student minimized the class INSIDE the app (bubble), then went to
+  // WhatsApp / Instagram / home screen (small window or not). Before: coming
+  // back showed the app page with the bubble still there → students got
+  // confused ("where is my class?"). Now: coming back opens the CLASS SCREEN.
+  // (Minimizing inside the app to read study material still works the same —
+  //  only leaving the WHOLE app brings the class screen back.)
+  // -----------------------------------------------------------------------
+  static AppLifecycleListener? _appLife;
+  static bool _leftApp = false;
+
+  static void _onPipChanged() {
+    if (ClassPip.inPip.value) _leftApp = true; // app became the small window
+  }
+
+  static void _watchAppLeave() {
+    _leftApp = false;
+    if (_appLife != null) return;
+    ClassPip.inPip.addListener(_onPipChanged);
+    _appLife = AppLifecycleListener(
+      onHide: () => _leftApp = true, // app went to the background
+      onPause: () => _leftApp = true,
+      onResume: () {
+        if (!_leftApp) return; // e.g. only the notification shade was pulled down
+        _leftApp = false;
+        // next frame: the app is fully back (small window has grown to full size)
+        WidgetsBinding.instance.addPostFrameCallback((_) => openClassScreen());
+      },
+    );
+  }
+
+  static void _stopWatchAppLeave() {
+    _leftApp = false;
+    ClassPip.inPip.removeListener(_onPipChanged);
+    _appLife?.dispose();
+    _appLife = null;
+  }
+
+  /// 🔼 Open the full class screen for the minimized class (same as tapping ⛶ on the bubble)
+  static void openClassScreen() {
+    final call = currentCall;
+    final userId = currentUserId;
+    if (call == null || userId == null || !StreamManager.inCall) return;
+    final st = call.state.value;
+    if (st.endedAt != null || st.status.isDisconnected) return; // class is over → nothing to open
+    final me = st.callParticipants.firstWhereOrNull((p) => p.userId == userId);
+    final muted = me != null ? !me.isAudioEnabled : true;
+    final ref = activeWidgetRef;
+    removeOverlay();
+    // close any dialog / bottom sheet first, so the class opens on top cleanly
+    if (Get.isDialogOpen == true || Get.isBottomSheetOpen == true) Get.back();
+    Get.to(() => StudentAudioRoomScreen(call: call, widgetRef: ref, userId: userId, initialMuted: muted));
+  }
+
   static void removeOverlay() {
+    _stopWatchAppLeave();
     _endWatch?.cancel();
     _endWatch = null;
     try {

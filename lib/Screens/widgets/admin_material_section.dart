@@ -23,6 +23,7 @@ Future<void> openLessonPdf({
   if (item == null) {
     fallback();
     return;
+    
   }
   final file = await MaterialStore.ensure(item);
   if (file == null) {

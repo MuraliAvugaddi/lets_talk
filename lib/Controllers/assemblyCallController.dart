@@ -375,12 +375,50 @@ class AssemblyCallController extends GetxController {
           return Positioned(left: pos.dx, top: pos.dy, child: const _AssemblyBubble());
         }));
     overlay.insert(_bubble!);
+    _watchAppLeave(); // 📲 left the whole app while minimized → back to the class page
   }
 
   void _hideBubble() {
+    _stopWatchAppLeave();
     final b = _bubble;
     _bubble = null;
     if (b != null && b.mounted) b.remove();
+  }
+
+  // 📲 Student minimized Sir's class inside the app, then went to WhatsApp /
+  // home screen. Coming back → open the CLASS PAGE (not the app page with the
+  // bubble). Minimizing inside the app to read notes still works the same.
+  AppLifecycleListener? _appLife;
+  bool _leftApp = false;
+
+  void _onPipChanged() {
+    if (ClassPip.inPip.value) _leftApp = true;
+  }
+
+  void _watchAppLeave() {
+    _leftApp = false;
+    if (_appLife != null) return;
+    ClassPip.inPip.addListener(_onPipChanged);
+    _appLife = AppLifecycleListener(
+      onHide: () => _leftApp = true,
+      onPause: () => _leftApp = true,
+      onResume: () {
+        if (!_leftApp) return; // only the notification shade → stay where they are
+        _leftApp = false;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!minimized.value || !isActive) return;
+          if (Get.isDialogOpen == true || Get.isBottomSheetOpen == true) Get.back();
+          restore();
+        });
+      },
+    );
+  }
+
+  void _stopWatchAppLeave() {
+    _leftApp = false;
+    ClassPip.inPip.removeListener(_onPipChanged);
+    _appLife?.dispose();
+    _appLife = null;
   }
 
   void moveBubble(Offset delta, Size screen) {

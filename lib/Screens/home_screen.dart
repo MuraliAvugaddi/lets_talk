@@ -16,6 +16,7 @@ import 'package:lets_talk/Screens/app_colors.dart';
 import 'package:lets_talk/services/app_update_checker.dart';
 import 'package:lets_talk/services/class_reminder.dart';
 import 'package:lets_talk/services/stage_access.dart';
+import 'package:lets_talk/Screens/widgets/course_completed.dart'; // 🎓
 import 'package:lets_talk/services/material_store.dart';
 import 'package:lets_talk/Screens/chat/stage_chat.dart'; // 💬 chat with my trainer
 import 'package:lets_talk/Screens/stage_messages_screen.dart';
@@ -768,16 +769,21 @@ class _LearnScreenState extends State<LearnScreen> with WidgetsBindingObserver {
 
         const SizedBox(height: 18),
 
-        if (showOnlineClasses)
-          _buildInteractiveClasses(
-            context: context,
-            isDark: isDark,
-            surface: surface,
-            secondary: secondary,
-            onlineClassesData: onlineClassesData,
-          ),
+        // 🎓 course completed → celebration card instead of "join class"
+        if (StageAccess.completed(authController.userData, 'English'))
+          const CourseCompletedCard(language: 'English')
+        else ...[
+          if (showOnlineClasses)
+            _buildInteractiveClasses(
+              context: context,
+              isDark: isDark,
+              surface: surface,
+              secondary: secondary,
+              onlineClassesData: onlineClassesData,
+            ),
 
-        if (showOnlineClasses) const SizedBox(height: 20),
+          if (showOnlineClasses) const SizedBox(height: 20),
+        ],
 
         // 🗣 English club of my current stage (online + offline, every section)
         const ClubCard(language: 'English'),
