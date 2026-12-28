@@ -389,13 +389,7 @@ class _HindiStage2ScreenState extends State<HindiStage2Screen> {
                           ),
                         ),
                       ),
-                      // 📥 new / updated PDFs from the admin (saved offline on the phone)
-                      SliverPadding(
-                        padding: const EdgeInsets.fromLTRB(14, 0, 14, 0),
-                        sliver: SliverToBoxAdapter(
-                          child: AdminMaterialSection(language: 'Hindi', stage: 'stage2'),
-                        ),
-                      ),
+
                       SliverPadding(
                         padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
                         sliver: SliverToBoxAdapter(
@@ -446,12 +440,12 @@ class _HindiStage2ScreenState extends State<HindiStage2Screen> {
                           itemBuilder: (context, index) {
                             final dayItem = daysData[index];
                             final String day = dayItem['day'];
-                            final String title = dayItem['title'];
+                            final String title = MaterialStore.titleForDay('Hindi', 'stage2', day) ?? dayItem['title'];
                             final String subtitle = dayItem['subtitle'];
                             final String? pdfPath = dayItem['pdfPath'];
                             final bool isPractice =
                                 dayItem['isPractice'] ?? false;
-                            final bool isPdfAvailable = pdfPath != null;
+                            final bool isPdfAvailable = pdfPath != null || MaterialStore.hasDay('Hindi', 'stage2', day);
 
                             return _LessonCard(
                               day: day,
@@ -472,12 +466,15 @@ class _HindiStage2ScreenState extends State<HindiStage2Screen> {
                                     stage: 'stage2',
                                     dayLabel: day,
                                     title: title,
-                                    fallback: () => Get.to(
-                                      () => PdfViewerScreen(
-                                        title: '$day: $title',
-                                        assetPath: pdfPath,
-                                      ),
-                                    ),
+                                    fallback: () {
+                                    // offline + the new PDF not saved yet, and no copy inside the app
+                                    if (pdfPath == null) {
+                                      Get.snackbar('Please connect to the internet', 'This lesson downloads once, then opens without internet.',
+                                          snackPosition: SnackPosition.BOTTOM, margin: const EdgeInsets.all(16));
+                                      return;
+                                    }
+                                    Get.to(() => PdfViewerScreen(title: '$day: $title', assetPath: pdfPath));
+                                  },
                                   );
                                 } else {
                                   _showDemoDialog(
@@ -494,6 +491,14 @@ class _HindiStage2ScreenState extends State<HindiStage2Screen> {
                           },
                         ),
                       ),
+                      // 📥 new / updated PDFs from the admin (saved offline on the phone)
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(14, 0, 14, 0),
+                        sliver: SliverToBoxAdapter(
+                          child: AdminMaterialSection(language: 'Hindi', stage: 'stage2', builtInDays: daysData.length),
+                        ),
+                      ),
+
                     ],
                   ),
                 ),
@@ -1073,8 +1078,8 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
                                 enableSwipe: true,
                                 swipeHorizontal: false,
                                 autoSpacing: false,
-                                pageFling: true,
-                                pageSnap: true,
+                                pageFling: false, // smooth scroll (no jumping to the last page)
+                                pageSnap: false,
                                 fitPolicy: FitPolicy.WIDTH,
                                 backgroundColor: isDark
                                     ? AppColors.darkBackground

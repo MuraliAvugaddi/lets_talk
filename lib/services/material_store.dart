@@ -192,6 +192,20 @@ class MaterialStore {
     return null;
   }
 
+  /// "Day 25" → the institute uploaded a (new) PDF for this day?
+  static int _dayNo(String dayLabel) => int.tryParse(dayLabel.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+  static bool hasDay(String language, String stage, String dayLabel) {
+    final d = _dayNo(dayLabel);
+    return d > 0 && itemForDay(language, stage, d) != null;
+  }
+
+  /// the institute's title for this day (shown in the SAME place in the lesson list)
+  static String? titleForDay(String language, String stage, String dayLabel) {
+    final d = _dayNo(dayLabel);
+    final m = d > 0 ? itemForDay(language, stage, d) : null;
+    return (m == null || m.title.trim().isEmpty) ? null : m.title.trim();
+  }
+
   static bool isSaved(MaterialItem m) {
     _loadLocal();
     return saved[m.id] == m.version;

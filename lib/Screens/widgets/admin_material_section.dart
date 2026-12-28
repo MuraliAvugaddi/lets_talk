@@ -42,11 +42,17 @@ class AdminMaterialSection extends StatefulWidget {
   /// true on stages without lessons inside the app (they become the main list)
   final bool comingSoonStage;
 
+  /// how many days the app's own lesson list has (Day 1 … N). A re-uploaded day
+  /// (e.g. Day 25) REPLACES that day in its own place in the list — this section
+  /// only shows the EXTRA days after N (Day 29, 30 …), below the list.
+  final int builtInDays;
+
   const AdminMaterialSection({
     super.key,
     required this.language,
     required this.stage,
     this.comingSoonStage = false,
+    this.builtInDays = 0,
   });
 
   @override
@@ -98,7 +104,12 @@ class _AdminMaterialSectionState extends State<AdminMaterialSection> {
       MaterialStore.progress.length;
       MaterialStore.saved.length;
       MaterialStore.errors.length;
-      final all = MaterialStore.itemsFor(widget.language, widget.stage);
+      var all = MaterialStore.itemsFor(widget.language, widget.stage);
+      // 🔁 days that are already in the lesson list open from there (same place) → not repeated here
+      if (!widget.comingSoonStage) {
+        all = all.where((m) => m.month != 0 || m.day > widget.builtInDays).toList()
+          ..sort((a, b) => a.day.compareTo(b.day));
+      }
       // 📅 English Stage 5 / 6 / 7 → Month 1 / Month 2 / Month 3 tabs
       final int months = MaterialStore.monthsFor(widget.language, widget.stage);
       // month-wise stages always show their month tabs (even before uploads)
@@ -112,7 +123,7 @@ class _AdminMaterialSectionState extends State<AdminMaterialSection> {
       final list = months > 0 ? all.where((m) => m.month == month).toList() : all;
 
       final ready = list.where(MaterialStore.isSaved).length;
-      final heading = widget.comingSoonStage ? 'Stage $_stageNo Lessons' : 'New & updated lessons';
+      final heading = widget.comingSoonStage ? 'Stage $_stageNo Lessons' : 'More lessons';
       final chip = widget.comingSoonStage
           ? '${list.length} lesson${list.length == 1 ? '' : 's'}'
           : (ready == list.length ? '✓ saved offline' : '$ready/${list.length} saved');
@@ -568,8 +579,8 @@ class _MaterialPdfScreenState extends State<MaterialPdfScreen> {
                             enableSwipe: true,
                             swipeHorizontal: false,
                             autoSpacing: false,
-                            pageFling: true,
-                            pageSnap: true,
+                            pageFling: false, // smooth scroll (no jumping to the last page)
+                            pageSnap: false,
                             fitPolicy: FitPolicy.WIDTH,
                             backgroundColor: background,
                             onRender: (pages) => setState(() => _pages = pages ?? 0),
