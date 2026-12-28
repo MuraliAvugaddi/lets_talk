@@ -48,7 +48,7 @@ class PushService {
       // Android: app is open → Firebase does NOT show it, so we show it
       FirebaseMessaging.onMessage.listen((m) {
         // 🔔 every institute notification is also on the Messages page → refresh the count
-        if (const ['stage_message', 'notice', 'assembly', 'rain', 'test', 'fee', 'stage', 'club']
+        if (const ['stage_message', 'notice', 'assembly', 'rain', 'test', 'fee', 'stage', 'club', 'material']
             .contains(m.data['type'])) {
           StageMessages.refresh(force: true);
         }
@@ -119,7 +119,8 @@ class PushService {
       }
       return;
     }
-    if (m.data['type'] != 'stage_message') return;
+    // 📚 new study material → open Messages (the notice says which stage / day)
+    if (m.data['type'] != 'stage_message' && m.data['type'] != 'material') return;
     try {
       StageMessages.refresh(force: true);
       if (Get.currentRoute != '/StageMessagesScreen') {

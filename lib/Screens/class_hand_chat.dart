@@ -1,8 +1,10 @@
 // =========================================================================
 // ✋ RAISE HAND + 💬 ASK THE TRAINER — student side of the live class
 //
-// Messages go only to the trainer (not to 100 classmates), the trainer's
-// messages come to everyone. Uses LiveKit data messages (no server call).
+// 💬 Class chat is PUBLIC: every message goes to the whole class (trainer,
+// classmates and a watching admin). The trainer can still reply privately.
+// Classmates' messages never pop up — only the trainer's do.
+// ✋ Raise hand still goes only to the trainer. Uses LiveKit data messages.
 // =========================================================================
 import 'dart:async';
 
@@ -18,7 +20,9 @@ class StudentChatMsg {
   final bool mine;
   final bool private; // trainer replied only to me
   final DateTime at;
-  const StudentChatMsg(this.text, this.mine, this.private, this.at);
+  final String from; // classmate's name ("" = the trainer)
+  const StudentChatMsg(this.text, this.mine, this.private, this.at, {this.from = ''});
+  bool get fromClassmate => !mine && from.isNotEmpty;
 }
 
 class StudentClassChat {
@@ -26,6 +30,8 @@ class StudentClassChat {
   static final StudentClassChat instance = StudentClassChat._();
 
   final RxBool handUp = false.obs;
+  // ✋ classmates with a raised hand (everyone sees them) — userId → name
+  final RxMap<String, String> raisedHands = <String, String>{}.obs;
   final RxList<StudentChatMsg> messages = <StudentChatMsg>[].obs;
   final RxInt unread = 0.obs;
   bool chatOpen = false;
@@ -43,6 +49,7 @@ class StudentClassChat {
     _resend?.cancel();
     _call = call;
     handUp.value = false;
+    raisedHands.clear();
     messages.clear();
     unread.value = 0;
     _sub = call.signals.listen(_onSignal);
@@ -54,10 +61,30 @@ class StudentClassChat {
     _resend?.cancel();
     _call = null;
     handUp.value = false;
+    raisedHands.clear();
   }
 
   void _onSignal(ClassSignal s) {
-    if (!s.fromStaff) return; // only the trainer can talk to me here
+    // 💬 a classmate's message → show in the chat (no pop-up, no sound)
+    if (!s.fromStaff) {
+      // ✋ a classmate raised / lowered a hand → everyone sees the list
+      if (s.type == 'hand') {
+        if (s.data['up'] == true) {
+          raisedHands[s.from] = s.fromName.isEmpty ? 'Classmate' : s.fromName;
+        } else {
+          raisedHands.remove(s.from);
+        }
+        return;
+      }
+      if (s.type != 'msg') return;
+      final text = (s.data['text'] ?? '').toString().trim();
+      if (text.isEmpty) return;
+      messages.add(StudentChatMsg(text, false, false, DateTime.now(),
+          from: s.fromName.isEmpty ? 'Classmate' : s.fromName));
+      if (messages.length > 200) messages.removeAt(0);
+      if (!chatOpen) unread.value++;
+      return;
+    }
     switch (s.type) {
       case 'hand_ok':
         _setHand(false);
@@ -92,15 +119,19 @@ class StudentClassChat {
       // trainer may join late / reconnect → remind every 20 s while the hand is up
       _resend = Timer.periodic(
         const Duration(seconds: 20),
-        (_) => _sendHand(true),
+        (_) => _sendHand(true, everyone: false),
       );
     }
   }
 
-  Future<bool> _sendHand(bool up) async {
+  /// [everyone] = the whole class sees it (raise / lower);
+  /// the 20-second reminder goes only to the trainer (keeps big classes light)
+  Future<bool> _sendHand(bool up, {bool everyone = true}) async {
     final c = _call;
     if (c == null) return false;
-    return c.sendSignal({'t': 'hand', 'up': up}, to: c.staffIds);
+    return everyone
+        ? c.sendSignal({'t': 'hand', 'up': up})
+        : c.sendSignal({'t': 'hand', 'up': up}, to: c.staffIds);
   }
 
   /// Returns a message to show if it did not work
@@ -117,13 +148,21 @@ class StudentClassChat {
     return null;
   }
 
+  DateTime? _lastSent;
+
   Future<String?> send(String text) async {
     final c = _call;
     final t = text.trim();
     if (c == null || t.isEmpty) return null;
-    if (c.staffIds.isEmpty)
-      return 'Your trainer is not in the class right now.';
-    final ok = await c.sendSignal({'t': 'msg', 'text': t}, to: c.staffIds);
+    // ⏳ one message every 3 seconds (big classes stay readable)
+    final now = DateTime.now();
+    if (_lastSent != null && now.difference(_lastSent!) < const Duration(seconds: 3)) {
+      return 'Please wait a moment before the next message.';
+    }
+    if (t.length > 500) return 'Message is too long (500 letters max).';
+    // 💬 public: the whole class sees it (to: null = everyone in the class)
+    final ok = await c.sendSignal({'t': 'msg', 'text': t});
+    if (ok) _lastSent = now;
     if (!ok) return 'Could not send. Check your internet.';
     messages.add(StudentChatMsg(t, true, false, DateTime.now()));
     return null;
@@ -253,7 +292,7 @@ class _StudentChatSheetState extends State<_StudentChatSheet> {
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      'Ask your trainer',
+                      'Class chat',
                       style: GoogleFonts.poppins(
                         fontSize: 16,
                         fontWeight: FontWeight.w800,
@@ -266,10 +305,31 @@ class _StudentChatSheetState extends State<_StudentChatSheet> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(18, 0, 18, 8),
                 child: Text(
-                  'Only your trainer sees your message.',
+                  'Everyone in this class sees your messages.',
                   style: GoogleFonts.poppins(fontSize: 11.5, color: secondary),
                 ),
               ),
+              // ✋ who has a hand up (the whole class sees it)
+              Obx(() {
+                final hands = chat.raisedHands.values.toList();
+                final me = chat.handUp.value;
+                if (hands.isEmpty && !me) return const SizedBox.shrink();
+                final names = [if (me) 'You', ...hands];
+                return Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFF4E0),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    '✋ ${names.length} hand${names.length == 1 ? '' : 's'} up: '
+                    '${names.take(8).join(', ')}${names.length > 8 ? ' +${names.length - 8} more' : ''}',
+                    style: GoogleFonts.poppins(fontSize: 11.5, fontWeight: FontWeight.w600, color: const Color(0xFF8A5A00)),
+                  ),
+                );
+              }),
               Divider(height: 1, color: secondary.withOpacity(.2)),
               Expanded(
                 child: Obx(() {
@@ -277,7 +337,7 @@ class _StudentChatSheetState extends State<_StudentChatSheet> {
                   if (list.isEmpty) {
                     return Center(
                       child: Text(
-                        'No messages yet.\nType your doubt below.',
+                        'No messages yet.\nType your doubt below — the whole class sees it.',
                         textAlign: TextAlign.center,
                         style: GoogleFonts.poppins(
                           color: secondary,
@@ -319,9 +379,11 @@ class _StudentChatSheetState extends State<_StudentChatSheet> {
                               Text(
                                 m.mine
                                     ? 'You'
-                                    : (m.private
-                                          ? 'Trainer (only to you)'
-                                          : 'Trainer'),
+                                    : m.fromClassmate
+                                        ? m.from
+                                        : (m.private
+                                              ? 'Trainer (only to you)'
+                                              : 'Trainer'),
                                 style: GoogleFonts.poppins(
                                   fontSize: 10,
                                   fontWeight: FontWeight.w700,

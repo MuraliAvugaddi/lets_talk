@@ -92,6 +92,11 @@ class _LearnScreenState extends State<LearnScreen> with WidgetsBindingObserver {
   final ConnectivityController netController =
       Get.find<ConnectivityController>();
 
+  // 🪜 Learning path levels (same as the Hindi tab): 1 = Beginner, 2 = Intermediate, 3 = Advanced
+  //    null = not chosen yet → the level of the student's current stage opens
+  int? _openLevel;
+  bool _levelChosen = false;
+
   @override
   void initState() {
     super.initState();
@@ -575,7 +580,7 @@ class _LearnScreenState extends State<LearnScreen> with WidgetsBindingObserver {
                 ),
                 const Spacer(),
                 Text(
-                  '7 stages',
+                  '3 levels • 7 stages',
                   style: GoogleFonts.poppins(
                     color: Colors.white.withValues(alpha: 0.65),
                     fontSize: 10,
@@ -838,26 +843,42 @@ class _LearnScreenState extends State<LearnScreen> with WidgetsBindingObserver {
 
         const SizedBox(height: 10),
 
-        // 📚 7 stages
-        ...stagesData.map(
-          (stage) => Padding(
+        // 🪜 3 levels → tap a level to see its stages (same as the Hindi tab)
+        for (final level in _levels)
+          Padding(
             padding: const EdgeInsets.only(bottom: 10),
-            child: _buildStageCard(
-              context: context,
+            child: _buildLevelCard(
               isDark: isDark,
               surface: surface,
               border: border,
               text: text,
               secondary: secondary,
-              title: stage['title'] as String,
-              subtitle: stage['subtitle'] as String,
-              description: stage['description'] as String,
-              stageNum: stage['stageNum'] as int,
-              destination: stage['destination'] as Widget,
-              isLocked: stage['isLocked'] as bool,
+              level: level,
+              openByDefault: _defaultLevel(),
+              stageCards: [
+                for (final stage in stagesData.where(
+                  (s) => (level['stages'] as List<int>).contains(s['stageNum']),
+                ))
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: _buildStageCard(
+                      context: context,
+                      isDark: isDark,
+                      surface: surface,
+                      border: border,
+                      text: text,
+                      secondary: secondary,
+                      title: stage['title'] as String,
+                      subtitle: stage['subtitle'] as String,
+                      description: stage['description'] as String,
+                      stageNum: stage['stageNum'] as int,
+                      destination: stage['destination'] as Widget,
+                      isLocked: stage['isLocked'] as bool,
+                    ),
+                  ),
+              ],
             ),
           ),
-        ),
 
         // 💻 same app in the browser (laptop / computer)
         const WebAppLinkCard(),
@@ -1654,6 +1675,227 @@ class _LearnScreenState extends State<LearnScreen> with WidgetsBindingObserver {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  // ============================================================
+  // 🪜 LEVELS (Beginner • Intermediate • Advanced) — same as the Hindi tab
+  // ============================================================
+  static const List<Map<String, dynamic>> _levels = [
+    {
+      'num': 1,
+      'name': 'Beginner Level',
+      'range': 'Stage 1 – 2',
+      'stages': [1, 2],
+    },
+    {
+      'num': 2,
+      'name': 'Intermediate Level',
+      'range': 'Stage 3 – 4',
+      'stages': [3, 4],
+    },
+    {
+      'num': 3,
+      'name': 'Advanced Level',
+      'range': 'Stage 5 – 7',
+      'stages': [5, 6, 7],
+    },
+  ];
+
+  Color _levelColor(int level) => level == 1
+      ? _posterTeal
+      : level == 2
+      ? _posterYellow
+      : _posterBlue;
+
+  /// colour for text/icons on white (yellow text is hard to read → amber)
+  Color _levelInk(int level, bool isDark) => level == 1
+      ? _posterTealText
+      : level == 2
+      ? (isDark ? _posterYellow : _posterYellowText)
+      : (isDark ? AppColors.periwinkle : _posterBlue);
+
+  int _levelOfStage(int stageNum) => stageNum <= 2
+      ? 1
+      : stageNum <= 4
+      ? 2
+      : 3;
+
+  /// The level of the student's newest unlocked stage opens by itself
+  int _defaultLevel() {
+    int newest = 1;
+    for (var i = 1; i <= 7; i++) {
+      if (!_isStageLocked('stage$i')) newest = i;
+    }
+    return _levelOfStage(newest);
+  }
+
+  Widget _buildLevelCard({
+    required bool isDark,
+    required Color surface,
+    required Color border,
+    required Color text,
+    required Color secondary,
+    required Map<String, dynamic> level,
+    required int openByDefault,
+    required List<Widget> stageCards,
+  }) {
+    final int lvl = level['num'] as int;
+    final bool isOpen = (_levelChosen ? _openLevel : openByDefault) == lvl;
+    final Color color = _levelColor(lvl);
+    final Color ink = _levelInk(lvl, isDark);
+    final List<int> nums = level['stages'] as List<int>;
+    final int unlocked = nums.where((n) => !_isStageLocked('stage$n')).length;
+    final bool allLocked = unlocked == 0;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: isOpen ? color.withValues(alpha: 0.55) : border,
+          width: isOpen ? 1.4 : 1,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.navy.withValues(alpha: isOpen ? 0.08 : 0.04),
+            blurRadius: isOpen ? 16 : 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          // ---------- level header (tap = open / close) ----------
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => setState(() {
+              _levelChosen = true;
+              _openLevel = isOpen ? null : lvl;
+            }),
+            child: Padding(
+              padding: const EdgeInsets.all(11),
+              child: Row(
+                children: [
+                  Container(
+                    width: 52,
+                    height: 52,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [color, color.withValues(alpha: 0.78)],
+                      ),
+                      borderRadius: BorderRadius.circular(15),
+                      boxShadow: [
+                        BoxShadow(
+                          color: color.withValues(alpha: 0.30),
+                          blurRadius: 8,
+                          offset: const Offset(0, 3),
+                        ),
+                      ],
+                    ),
+                    child: Center(
+                      child: Text(
+                        '$lvl',
+                        style: GoogleFonts.poppins(
+                          color: lvl == 2 ? AppColors.deepNavy : Colors.white,
+                          fontSize: 24,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'LEVEL $lvl',
+                          style: GoogleFonts.poppins(
+                            color: ink,
+                            fontSize: 9,
+                            letterSpacing: 1.1,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        Text(
+                          level['name'] as String,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.poppins(
+                            color: text,
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w700,
+                            height: 1.2,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Row(
+                          children: [
+                            Icon(
+                              allLocked
+                                  ? Icons.lock_outline_rounded
+                                  : Icons.layers_rounded,
+                              color: allLocked ? secondary : ink,
+                              size: 11,
+                            ),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                '${level['range']} • $unlocked/${nums.length} unlocked',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.poppins(
+                                  color: secondary,
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  AnimatedRotation(
+                    turns: isOpen ? 0.5 : 0,
+                    duration: const Duration(milliseconds: 220),
+                    child: Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: color.withValues(alpha: isDark ? 0.20 : 0.12),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        color: ink,
+                        size: 20,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          // ---------- stages of this level ----------
+          AnimatedSize(
+            duration: const Duration(milliseconds: 240),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: !isOpen
+                ? const SizedBox(width: double.infinity)
+                : Padding(
+                    padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+                    child: Column(children: stageCards),
+                  ),
+          ),
+        ],
       ),
     );
   }
