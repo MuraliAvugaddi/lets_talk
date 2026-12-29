@@ -1105,6 +1105,9 @@ class _LiveSessionWidgetState extends State<LiveSessionWidget> {
         callType: StreamCallType.defaultType(),
         id: callId,
       );
+      // 🎙 Sir's special class (1,500+ people): only me + who is speaking on this
+      // phone — not a list of every person rebuilt twice a second
+      if (callId.startsWith('assembly_')) call.lightweight = true;
       final loaded = await call.getOrCreate();
       if (loaded.isFailure) debugPrint("getOrCreate failed: $loaded");
 
@@ -2339,7 +2342,7 @@ class _StudentAudioRoomScreenState extends State<StudentAudioRoomScreen>
                               _lockCard(canSpeak),
                               const SizedBox(height: 12),
                             ],
-                            for (final t in teachers) ...[
+                            for (final t in teachers.take(4)) ...[
                               _trainerCard(t),
                               const SizedBox(height: 14),
                             ],
@@ -2355,7 +2358,7 @@ class _StudentAudioRoomScreenState extends State<StudentAudioRoomScreen>
                                 ),
                                 const SizedBox(width: 6),
                                 Text(
-                                  "${others.length + 1}",
+                                  "${widget.call.lightweight ? widget.call.peopleCount : others.length + 1}",
                                   style: GoogleFonts.poppins(
                                     color: roomSecondary,
                                     fontSize: 12,
@@ -2370,9 +2373,18 @@ class _StudentAudioRoomScreenState extends State<StudentAudioRoomScreen>
                               runSpacing: 12,
                               children: [
                                 if (me != null) _personBubble(me, flags, isMe: true),
-                                ...others.map((p) => _personBubble(p, flags)),
+                                // big class: max 80 bubbles (1,500 bubbles froze cheap phones)
+                                ...others.take(80).map((p) => _personBubble(p, flags)),
                               ],
                             ),
+                            if (others.length > 80)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 10),
+                                child: Text(
+                                  "+ ${others.length - 80} more in class",
+                                  style: GoogleFonts.poppins(color: roomSecondary, fontSize: 12, fontWeight: FontWeight.w600),
+                                ),
+                              ),
                           ],
                         ),
                       ),
@@ -2895,4 +2907,4 @@ class _StudentAudioRoomScreenState extends State<StudentAudioRoomScreen>
       ),
     );
   }
-} 
+}
