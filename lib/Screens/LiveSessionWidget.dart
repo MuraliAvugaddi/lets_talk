@@ -20,6 +20,7 @@ import 'package:lets_talk/Controllers/assemblyCallController.dart'; // Sir's spe
 import 'package:lets_talk/apis/api_endpoint.dart';
 import 'package:lets_talk/apis/batch_slots.dart';
 import 'package:lets_talk/Screens/app_colors.dart';
+import 'package:lets_talk/Screens/widgets/stream_name.dart'; // 🧩 A → Stream E1
 
 // =========================================================================
 // 🌐 HELPERS
@@ -252,6 +253,7 @@ class GlobalAudioOverlayController {
     );
 
     overlayState.insert(_overlayEntry!);
+    _watchAppLeave(); // 📲 left the app while minimized → come back to the CLASS screen
 
     // ⚡ The class screen is closed while minimized, so watch the class HERE:
     // trainer ends / removes the student → close the bubble at once.
@@ -337,7 +339,63 @@ class GlobalAudioOverlayController {
     WakelockPlus.disable();
   }
 
+  // -----------------------------------------------------------------------
+  // 📲 BACK TO THE CLASS SCREEN AFTER LEAVING THE APP
+  // Student minimized the class INSIDE the app (bubble), then went to
+  // WhatsApp / Instagram / home screen (small window or not). Before: coming
+  // back showed the app page with the bubble still there → students got
+  // confused ("where is my class?"). Now: coming back opens the CLASS SCREEN.
+  // (Minimizing inside the app to read study material still works the same —
+  //  only leaving the WHOLE app brings the class screen back.)
+  // -----------------------------------------------------------------------
+  static AppLifecycleListener? _appLife;
+  static bool _leftApp = false;
+
+  static void _onPipChanged() {
+    if (ClassPip.inPip.value) _leftApp = true; // app became the small window
+  }
+
+  static void _watchAppLeave() {
+    _leftApp = false;
+    if (_appLife != null) return;
+    ClassPip.inPip.addListener(_onPipChanged);
+    _appLife = AppLifecycleListener(
+      onHide: () => _leftApp = true, // app went to the background
+      onPause: () => _leftApp = true,
+      onResume: () {
+        if (!_leftApp) return; // e.g. only the notification shade was pulled down
+        _leftApp = false;
+        // next frame: the app is fully back (small window has grown to full size)
+        WidgetsBinding.instance.addPostFrameCallback((_) => openClassScreen());
+      },
+    );
+  }
+
+  static void _stopWatchAppLeave() {
+    _leftApp = false;
+    ClassPip.inPip.removeListener(_onPipChanged);
+    _appLife?.dispose();
+    _appLife = null;
+  }
+
+  /// 🔼 Open the full class screen for the minimized class (same as tapping ⛶ on the bubble)
+  static void openClassScreen() {
+    final call = currentCall;
+    final userId = currentUserId;
+    if (call == null || userId == null || !StreamManager.inCall) return;
+    final st = call.state.value;
+    if (st.endedAt != null || st.status.isDisconnected) return; // class is over → nothing to open
+    final me = st.callParticipants.firstWhereOrNull((p) => p.userId == userId);
+    final muted = me != null ? !me.isAudioEnabled : true;
+    final ref = activeWidgetRef;
+    removeOverlay();
+    // close any dialog / bottom sheet first, so the class opens on top cleanly
+    if (Get.isDialogOpen == true || Get.isBottomSheetOpen == true) Get.back();
+    Get.to(() => StudentAudioRoomScreen(call: call, widgetRef: ref, userId: userId, initialMuted: muted));
+  }
+
   static void removeOverlay() {
+    _stopWatchAppLeave();
     _endWatch?.cancel();
     _endWatch = null;
     try {
@@ -596,11 +654,11 @@ class ClassSwitcher {
 
   static bool isSwitching(Call call) => identical(call, _switchingFrom);
 
-  /// "Section A" (English section merge) or "Stage 1" (Hindi stage merge)
+  /// "Stream E1" (English stream merge) or "Stage 1" (Hindi stage merge)
   static String label(String into) {
     final u = into.toUpperCase().trim();
     if (u.startsWith('STAGE')) return 'Stage ${u.replaceAll(RegExp(r'[^0-9]'), '')}';
-    return 'Section $u';
+    return streamName(u);
   }
 
   static String _norm(Object? v) => (v ?? '').toString().toLowerCase().replaceAll(' ', '');
@@ -1047,6 +1105,9 @@ class _LiveSessionWidgetState extends State<LiveSessionWidget> {
         callType: StreamCallType.defaultType(),
         id: callId,
       );
+      // 🎙 Sir's special class (1,500+ people): only me + who is speaking on this
+      // phone — not a list of every person rebuilt twice a second
+      if (callId.startsWith('assembly_')) call.lightweight = true;
       final loaded = await call.getOrCreate();
       if (loaded.isFailure) debugPrint("getOrCreate failed: $loaded");
 
@@ -1479,7 +1540,7 @@ class _LiveSessionWidgetState extends State<LiveSessionWidget> {
                 ),
                 Text(
                   _isClub
-                      ? "$_clubTitle • all sections & timings"
+                      ? "$_clubTitle • all streams & timings"
                       : "${widget.language} • ${widget.stage.toUpperCase()}",
                   style: GoogleFonts.poppins(
                     color: Colors.white.withOpacity(.75),
@@ -2281,7 +2342,7 @@ class _StudentAudioRoomScreenState extends State<StudentAudioRoomScreen>
                               _lockCard(canSpeak),
                               const SizedBox(height: 12),
                             ],
-                            for (final t in teachers) ...[
+                            for (final t in teachers.take(4)) ...[
                               _trainerCard(t),
                               const SizedBox(height: 14),
                             ],
@@ -2297,7 +2358,7 @@ class _StudentAudioRoomScreenState extends State<StudentAudioRoomScreen>
                                 ),
                                 const SizedBox(width: 6),
                                 Text(
-                                  "${others.length + 1}",
+                                  "${widget.call.lightweight ? widget.call.peopleCount : others.length + 1}",
                                   style: GoogleFonts.poppins(
                                     color: roomSecondary,
                                     fontSize: 12,
@@ -2312,9 +2373,18 @@ class _StudentAudioRoomScreenState extends State<StudentAudioRoomScreen>
                               runSpacing: 12,
                               children: [
                                 if (me != null) _personBubble(me, flags, isMe: true),
-                                ...others.map((p) => _personBubble(p, flags)),
+                                // big class: max 80 bubbles (1,500 bubbles froze cheap phones)
+                                ...others.take(80).map((p) => _personBubble(p, flags)),
                               ],
                             ),
+                            if (others.length > 80)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 10),
+                                child: Text(
+                                  "+ ${others.length - 80} more in class",
+                                  style: GoogleFonts.poppins(color: roomSecondary, fontSize: 12, fontWeight: FontWeight.w600),
+                                ),
+                              ),
                           ],
                         ),
                       ),
