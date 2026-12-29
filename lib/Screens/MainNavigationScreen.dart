@@ -1,11 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:google_nav_bar/google_nav_bar.dart';
 import 'package:lets_talk/Screens/widgets/mycoureses.dart';
-import 'package:line_icons/line_icons.dart';
 import 'package:lets_talk/Controllers/authContoller.dart';
 import 'package:lets_talk/Screens/Test_screens/Test_Main_screen.dart';
 import 'package:lets_talk/Screens/account_screen.dart';
@@ -27,7 +26,8 @@ class MainNavigationScreen extends StatefulWidget {
 //   • has English / Hindi stages (current or finished) → those tabs
 //   • no stages yet (new student) → the language chosen at sign-up
 //   • the admin opens the other course too → both tabs appear by themselves
-class _MainNavigationScreenState extends State<MainNavigationScreen> with WidgetsBindingObserver {
+class _MainNavigationScreenState extends State<MainNavigationScreen>
+    with WidgetsBindingObserver {
   late int _selectedTab;
   final List<Timer> _barTimers = [];
 
@@ -68,6 +68,20 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> with Widget
     if (ModalRoute.of(context)?.isCurrent == false) return;
     StatusBar.force();
   }
+
+  // 0 English, 1 Hindi, 2 Test, 3 Account — simple words + clear icons
+  static const List<IconData> _icons = [
+    Icons.menu_book_rounded,
+    Icons.translate_rounded,
+    Icons.assignment_turned_in_rounded,
+    Icons.person_rounded,
+  ];
+  static const List<String> _labels = [
+    'English',
+    'Hindi',
+    'Tests',
+    'My Profile',
+  ];
 
   static final List<Widget> _screens = <Widget>[
     const LearnScreen(),
@@ -127,95 +141,111 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> with Widget
         index: selectedIndex,
         children: [for (final t in tabs) _screens[t]],
       ),
+      // 🧭 BIG, CLEAR BOTTOM BAR (easy for older students):
+      //    every tab always shows its icon AND its name; the open tab gets a
+      //    coloured pill + bold name; whole area is tappable (min 64 px tall)
       bottomNavigationBar: Container(
-        color: navBackground,
-        padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+        decoration: BoxDecoration(
+          color: navBackground,
+          border: Border(top: BorderSide(color: borderColor)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(isDark ? 0.28 : 0.06),
+              blurRadius: 12,
+              offset: const Offset(0, -3),
+            ),
+          ],
+        ),
         child: SafeArea(
           top: false,
-          child: Container(
-            height: 64,
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
-            decoration: BoxDecoration(
-              color: navBackground,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: borderColor, width: 1),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(isDark ? 0.28 : 0.08),
-                  blurRadius: 14,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: GNav(
-              key: ValueKey(tabs.join(',')), // tabs changed → fresh bar
-              selectedIndex: selectedIndex,
-              onTabChange: (index) {
-                if (selectedIndex == index) return;
-                setState(() {
-                  _selectedTab = tabs[index];
-                });
-              },
-              backgroundColor: Colors.transparent,
-              // 3 tabs (only one course) → spread evenly with bigger buttons
-              // 4 tabs (English + Hindi) → same as before
-              mainAxisAlignment: tabs.length <= 3
-                  ? MainAxisAlignment.spaceEvenly
-                  : MainAxisAlignment.spaceBetween,
-              gap: tabs.length <= 3 ? 7 : 5,
-              iconSize: tabs.length <= 3 ? 23 : 22,
-              tabBorderRadius: 15,
-              padding: EdgeInsets.symmetric(
-                horizontal: tabs.length <= 3 ? 18 : 11,
-                vertical: 9,
-              ),
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOutCubic,
-              color: inactiveColor,
-              activeColor: selectedText,
-              tabBackgroundColor: selectedBackground,
-              tabs: [
-                if (tabs.contains(0))
-                  GButton(
-                    icon: LineIcons.book,
-                    text: 'English',
-                    textStyle: GoogleFonts.poppins(
-                      color: selectedText,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
+          child: SizedBox(
+            height: 70,
+            child: Row(
+              children: [
+                for (int i = 0; i < tabs.length; i++)
+                  Expanded(
+                    child: _NavItem(
+                      icon: _icons[tabs[i]],
+                      label: _labels[tabs[i]],
+                      selected: i == selectedIndex,
+                      selectedBackground: selectedBackground,
+                      activeColor: isDark ? selectedText : selectedBackground,
+                      inactiveColor: inactiveColor,
+                      onTap: () {
+                        if (selectedIndex == i) return;
+                        HapticFeedback.selectionClick();
+                        setState(() => _selectedTab = tabs[i]);
+                      },
                     ),
                   ),
-                if (tabs.contains(1))
-                  GButton(
-                    icon: LineIcons.language,
-                    text: 'Hindi',
-                    textStyle: GoogleFonts.poppins(
-                      color: selectedText,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                GButton(
-                  icon: LineIcons.fileContract,
-                  text: 'Test',
-                  textStyle: GoogleFonts.poppins(
-                    color: selectedText,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                GButton(
-                  icon: LineIcons.user,
-                  text: 'Account',
-                  textStyle: GoogleFonts.poppins(
-                    color: selectedText,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// one tab: icon in a pill (coloured when open) + its name underneath — always visible
+class _NavItem extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final Color selectedBackground;
+  final Color activeColor;
+  final Color inactiveColor;
+  final VoidCallback onTap;
+  const _NavItem({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.selectedBackground,
+    required this.activeColor,
+    required this.inactiveColor,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: InkWell(
+        onTap: onTap,
+        splashColor: selectedBackground.withOpacity(0.10),
+        highlightColor: Colors.transparent,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOutCubic,
+              width: selected ? 58 : 44,
+              height: 32,
+              decoration: BoxDecoration(
+                color: selected ? selectedBackground : Colors.transparent,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Icon(
+                icon,
+                size: 24,
+                color: selected ? Colors.white : inactiveColor,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.poppins(
+                fontSize: 12,
+                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                color: selected ? activeColor : inactiveColor,
+              ),
+            ),
+          ],
         ),
       ),
     );

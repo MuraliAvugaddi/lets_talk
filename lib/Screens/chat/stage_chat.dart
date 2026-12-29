@@ -226,6 +226,27 @@ String _when(dynamic v) {
   return DateFormat('d MMM').format(d);
 }
 
+/// 🕐 "9:41 AM" (time only — the day is shown in the date line above)
+String _clock(dynamic v) {
+  final d = DateTime.tryParse('${v ?? ''}')?.toLocal();
+  return d == null ? '' : DateFormat('h:mm a').format(d);
+}
+
+/// 📅 "Today" / "Yesterday" / "Mon, 22 Dec" / "22 Dec 2025"
+String _dayLabel(DateTime d) {
+  final now = DateTime.now();
+  if (DateUtils.isSameDay(d, now)) return 'Today';
+  if (DateUtils.isSameDay(d, now.subtract(const Duration(days: 1))))
+    return 'Yesterday';
+  if (d.year == now.year) return DateFormat('EEE, d MMM').format(d);
+  return DateFormat('d MMM yyyy').format(d);
+}
+
+DateTime? _dayOf(Map<String, dynamic> m) {
+  final d = DateTime.tryParse('${m['at'] ?? ''}')?.toLocal();
+  return d == null ? null : DateTime(d.year, d.month, d.day);
+}
+
 String _stageNo(dynamic st) => '${st ?? ''}'.replaceAll(RegExp(r'[^0-9]'), '');
 
 String _roleLabel(String role) => role == 'teacher'
@@ -377,10 +398,17 @@ class _StageChatListScreenState extends State<StageChatListScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _hint(context),
+                  if (widget.side == ChatSide.student)
+                    _studentTip(context)
+                  else
+                    _hint(context),
                   const SizedBox(height: 12),
                   if (widget.side == ChatSide.staff) ...[
                     _staffFilters(context),
+                    const SizedBox(height: 12),
+                  ] else if (widget.side == ChatSide.student &&
+                      _old.isNotEmpty) ...[
+                    _studentSwitch(context),
                     const SizedBox(height: 12),
                   ] else if (_old.isNotEmpty) ...[
                     Row(
@@ -427,6 +455,8 @@ class _StageChatListScreenState extends State<StageChatListScreen> {
                                 ? 'Nothing is waiting for you 🎉'
                                 : 'No chats.'),
                     )
+                  else if (widget.side == ChatSide.student)
+                    ..._studentGroups(context, list)
                   else
                     ...list.map((c) => _card(context, c)),
                 ],
@@ -455,6 +485,310 @@ class _StageChatListScreenState extends State<StageChatListScreen> {
         iconTheme: IconThemeData(color: _C.text(context)),
       ),
       body: body,
+    );
+  }
+
+  // =====================================================================
+  // 🎓 STUDENT LIST — small tip • Current/Old switch • English / Hindi groups
+  // =====================================================================
+  Widget _studentTip(BuildContext context) => Container(
+    padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+    decoration: BoxDecoration(
+      color: _C.surface(context),
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: _C.border(context)),
+    ),
+    child: Row(
+      children: [
+        const Icon(Icons.lightbulb_outline_rounded, size: 18, color: _C.amber),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            'Can\'t attend, change batch or any doubt? Tap your stage and write to your trainer.',
+            style: GoogleFonts.poppins(
+              color: _C.muted(context),
+              fontSize: 11,
+              height: 1.4,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _studentSwitch(BuildContext context) {
+    Widget seg(String label, bool sel, VoidCallback tap) => Expanded(
+      child: GestureDetector(
+        onTap: tap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: sel ? _C.surface(context) : Colors.transparent,
+            borderRadius: BorderRadius.circular(10),
+            boxShadow: sel
+                ? [
+                    BoxShadow(
+                      color: _C.navy.withOpacity(.10),
+                      blurRadius: 6,
+                      offset: const Offset(0, 2),
+                    ),
+                  ]
+                : null,
+          ),
+          child: Text(
+            label,
+            style: GoogleFonts.poppins(
+              color: sel ? _C.navy : _C.text(context).withOpacity(.55),
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ),
+    );
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: _C.navy.withOpacity(.07),
+        borderRadius: BorderRadius.circular(13),
+      ),
+      child: Row(
+        children: [
+          seg('Current', !_showOld, () => setState(() => _showOld = false)),
+          seg(
+            'Old stages (${_old.length})',
+            _showOld,
+            () => setState(() => _showOld = true),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// English chats, then Hindi chats — each with a small heading
+  List<Widget> _studentGroups(
+    BuildContext context,
+    List<Map<String, dynamic>> list,
+  ) {
+    final groups = <String, List<Map<String, dynamic>>>{};
+    for (final c in list) {
+      final lang = '${c['language'] ?? 'English'}';
+      (groups[lang] ??= []).add(c);
+    }
+    final langs = groups.keys.toList()
+      ..sort(
+        (a, b) => a == 'English'
+            ? -1
+            : b == 'English'
+            ? 1
+            : a.compareTo(b),
+      );
+    return [
+      for (final lang in langs) ...[
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
+          child: Row(
+            children: [
+              Text(
+                lang == 'Hindi' ? '🇮🇳' : '🗣️',
+                style: const TextStyle(fontSize: 14),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                lang,
+                style: GoogleFonts.poppins(
+                  color: _C.text(context),
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                '${groups[lang]!.length}',
+                style: GoogleFonts.poppins(
+                  color: _C.muted(context),
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+        ...groups[lang]!.map((c) => _studentCard(context, c)),
+        const SizedBox(height: 8),
+      ],
+    ];
+  }
+
+  /// compact card:  (3)  Stage 3           11 Dec
+  ///                     Trainer: mamu
+  ///                     Admin: hii               (2)
+  Widget _studentCard(BuildContext context, Map<String, dynamic> c) {
+    final unread = int.tryParse('${c['unread'] ?? 0}') ?? 0;
+    final hindi = '${c['language']}' == 'Hindi';
+    final color = hindi ? const Color(0xFFE8833A) : _C.navy;
+    final no = _stageNo(c['stage']);
+    final trainers = ((c['trainerNames'] as List?) ?? const []).join(', ');
+    final label = '${c['classLabel'] ?? ''}'.replaceFirst(
+      RegExp(r'^(English|Hindi)\s*•\s*Stage\s*\d+\s*•?\s*'),
+      '',
+    );
+    final sub = trainers.isNotEmpty ? 'Trainer: $trainers' : label;
+    final last = '${c['lastText'] ?? ''}';
+    final fromRole = _roleLabel('${c['lastFrom'] ?? ''}');
+    final closed = c['closed'] == true;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: _C.surface(context),
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => _open(c),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(12, 11, 12, 11),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: unread > 0 ? _C.teal : _C.border(context),
+                width: unread > 0 ? 1.4 : 1,
+              ),
+            ),
+            child: Row(
+              children: [
+                // stage number in a coloured circle (blue English, orange Hindi)
+                Container(
+                  width: 42,
+                  height: 42,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: (closed ? _C.muted(context) : color).withOpacity(
+                      .12,
+                    ),
+                    shape: BoxShape.circle,
+                  ),
+                  child: closed
+                      ? Icon(
+                          Icons.history_rounded,
+                          color: _C.muted(context),
+                          size: 20,
+                        )
+                      : Text(
+                          no.isEmpty ? '?' : no,
+                          style: GoogleFonts.poppins(
+                            color: color,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'Stage $no',
+                              style: GoogleFonts.poppins(
+                                color: _C.text(context),
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            _when(c['lastMessageAt']),
+                            style: GoogleFonts.poppins(
+                              color: unread > 0 ? _C.teal : _C.muted(context),
+                              fontSize: 9.5,
+                              fontWeight: unread > 0
+                                  ? FontWeight.w700
+                                  : FontWeight.w400,
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (sub.isNotEmpty)
+                        Text(
+                          sub,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.poppins(
+                            color: _C.muted(context),
+                            fontSize: 10,
+                          ),
+                        ),
+                      const SizedBox(height: 3),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              last.isEmpty
+                                  ? 'Tap to message your trainer'
+                                  : '${fromRole.isNotEmpty ? '$fromRole: ' : ''}$last',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.poppins(
+                                color: last.isEmpty
+                                    ? _C.navy.withOpacity(.75)
+                                    : _C.text(context),
+                                fontSize: 11,
+                                fontWeight: unread > 0
+                                    ? FontWeight.w700
+                                    : FontWeight.w400,
+                              ),
+                            ),
+                          ),
+                          if (unread > 0)
+                            Container(
+                              margin: const EdgeInsets.only(left: 6),
+                              constraints: const BoxConstraints(minWidth: 20),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: _C.teal,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Text(
+                                '$unread',
+                                textAlign: TextAlign.center,
+                                style: GoogleFonts.poppins(
+                                  color: Colors.white,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      if (closed)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 3),
+                          child: Text(
+                            'Old stage • read only',
+                            style: GoogleFonts.poppins(
+                              color: _C.amber,
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -1379,44 +1713,98 @@ class _StageChatScreenState extends State<StageChatScreen> {
     final canWrite = _chat['canWrite'] == true;
     final status = '${_chat['status'] ?? ''}';
 
+    final bool hindi = '${_chat['language'] ?? ''}' == 'Hindi';
     return Scaffold(
       backgroundColor: _C.bg(context),
       appBar: AppBar(
-        backgroundColor: _C.surface(context),
+        // 🔵 blue bar (logo colours) with the stage number in a circle
+        backgroundColor: _C.navy,
+        surfaceTintColor: Colors.transparent,
+        flexibleSpace: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              colors: [_C.deepNavy, _C.navy, Color(0xFF2C6F9F)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+          ),
+        ),
         elevation: 0,
         scrolledUnderElevation: 0,
-        iconTheme: IconThemeData(color: _C.text(context)),
+        iconTheme: const IconThemeData(color: Colors.white),
         titleSpacing: 0,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        title: Row(
           children: [
-            Text(
-              title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.poppins(
-                color: _C.text(context),
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
+            Container(
+              width: 38,
+              height: 38,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: student
+                    ? (hindi
+                          ? const Color(0xFFE8833A)
+                          : Colors.white.withOpacity(.18))
+                    : Colors.white.withOpacity(.18),
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white.withOpacity(.35)),
+              ),
+              child: student
+                  ? Text(
+                      _stageNo(_chat['stage']).isEmpty
+                          ? '?'
+                          : _stageNo(_chat['stage']),
+                      style: GoogleFonts.poppins(
+                        color: Colors.white,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    )
+                  : Text(
+                      title.trim().isEmpty
+                          ? 'S'
+                          : title.trim()[0].toUpperCase(),
+                      style: GoogleFonts.poppins(
+                        color: Colors.white,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.poppins(
+                      color: Colors.white,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  if (sub.isNotEmpty)
+                    Text(
+                      sub,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.poppins(
+                        color: Colors.white.withOpacity(.78),
+                        fontSize: 10.5,
+                      ),
+                    ),
+                ],
               ),
             ),
-            if (sub.isNotEmpty)
-              Text(
-                sub,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.poppins(
-                  color: _C.muted(context),
-                  fontSize: 10,
-                ),
-              ),
           ],
         ),
         actions: [
           if (_staff && phone.isNotEmpty)
             IconButton(
               tooltip: 'Call $phone',
-              icon: const Icon(Icons.call_rounded, color: _C.green),
+              icon: const Icon(Icons.call_rounded, color: Colors.white),
               onPressed: () => launchUrl(Uri.parse('tel:$phone')),
             ),
           if (_trainer && canWrite && status != 'with_manager')
@@ -1507,7 +1895,29 @@ class _StageChatScreenState extends State<StageChatScreen> {
                       }
                       if (i == _msgs.length + 1)
                         return const SizedBox(height: 4);
-                      return _bubble(context, _msgs[i - 1]);
+                      // 📅 new day → "Today" / "Yesterday" / "Mon, 22 Dec" line
+                      final m = _msgs[i - 1];
+                      final day = _dayOf(m);
+                      final prevDay = i >= 2 ? _dayOf(_msgs[i - 2]) : null;
+                      final prev = i >= 2 ? _msgs[i - 2] : null;
+                      final newDay =
+                          day != null &&
+                          (i == 1 || prevDay == null || day != prevDay);
+                      // same person again → no name repeated, bubbles sit closer
+                      final first =
+                          newDay ||
+                          prev == null ||
+                          '${prev['role']}|${prev['byName']}|${prev['internal']}' !=
+                              '${m['role']}|${m['byName']}|${m['internal']}';
+                      if (newDay) {
+                        return Column(
+                          children: [
+                            _dateLine(context, day!),
+                            _bubble(context, m, first: true),
+                          ],
+                        );
+                      }
+                      return _bubble(context, m, first: first);
                     },
                   ),
           ),
@@ -1516,6 +1926,36 @@ class _StageChatScreenState extends State<StageChatScreen> {
       ),
     );
   }
+
+  /// 📅 small centred date pill (like WhatsApp)
+  Widget _dateLine(BuildContext context, DateTime day) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 10),
+    child: Center(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+        decoration: BoxDecoration(
+          color: _C.surface(context),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: _C.border(context)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(.04),
+              blurRadius: 6,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Text(
+          _dayLabel(day),
+          style: GoogleFonts.poppins(
+            color: _C.muted(context),
+            fontSize: 10.5,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+    ),
+  );
 
   Widget _statusBanner(BuildContext context, String status) {
     final solved = status == 'solved';
@@ -1555,32 +1995,108 @@ class _StageChatScreenState extends State<StageChatScreen> {
 
   Widget _intro(BuildContext context) {
     if (_msgs.isNotEmpty) return const SizedBox(height: 4);
+    final student = widget.side == ChatSide.student;
+    // 💬 tap one → it is typed in the box (student can edit, then send)
+    const quick = [
+      'I can\'t attend class today',
+      'Can I change my batch timing?',
+      'I have a doubt in today\'s lesson',
+      'My class sound is not working',
+    ];
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 40, 20, 20),
-      child: Column(
-        children: [
-          Icon(
-            Icons.waving_hand_rounded,
-            size: 36,
-            color: _C.navy.withOpacity(.5),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            widget.side == ChatSide.student
-                ? 'Write to your trainer — e.g. "I can\'t attend class tomorrow".'
-                : 'No messages yet.',
-            textAlign: TextAlign.center,
-            style: GoogleFonts.poppins(
-              color: _C.muted(context),
-              fontSize: 12.5,
+      padding: const EdgeInsets.fromLTRB(16, 30, 16, 16),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(16, 18, 16, 14),
+        decoration: BoxDecoration(
+          color: _C.surface(context),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: _C.border(context)),
+        ),
+        child: Column(
+          children: [
+            Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                color: _C.teal.withOpacity(.12),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.waving_hand_rounded,
+                color: _C.teal,
+                size: 28,
+              ),
             ),
-          ),
-        ],
+            const SizedBox(height: 10),
+            Text(
+              student ? 'Say hi to your trainer 👋' : 'No messages yet',
+              style: GoogleFonts.poppins(
+                color: _C.text(context),
+                fontSize: 14.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              student
+                  ? 'Tap a message below or type your own.'
+                  : 'Messages will show here.',
+              textAlign: TextAlign.center,
+              style: GoogleFonts.poppins(
+                color: _C.muted(context),
+                fontSize: 11.5,
+              ),
+            ),
+            if (student && _chat['canWrite'] == true) ...[
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 7,
+                runSpacing: 7,
+                alignment: WrapAlignment.center,
+                children: [
+                  for (final q in quick)
+                    InkWell(
+                      borderRadius: BorderRadius.circular(20),
+                      onTap: () {
+                        _input.text = q;
+                        _input.selection = TextSelection.collapsed(
+                          offset: q.length,
+                        );
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 11,
+                          vertical: 7,
+                        ),
+                        decoration: BoxDecoration(
+                          color: _C.navy.withOpacity(.07),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: _C.navy.withOpacity(.15)),
+                        ),
+                        child: Text(
+                          q,
+                          style: GoogleFonts.poppins(
+                            color: _C.navy,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }
 
-  Widget _bubble(BuildContext context, Map<String, dynamic> m) {
+  Widget _bubble(
+    BuildContext context,
+    Map<String, dynamic> m, {
+    bool first = true,
+  }) {
     final kind = '${m['kind'] ?? 'text'}';
     final role = '${m['role'] ?? ''}';
     final internal = m['internal'] == true;
@@ -1625,8 +2141,11 @@ class _StageChatScreenState extends State<StageChatScreen> {
         : mine
         ? _C.navy
         : role == 'manager' || role == 'admin'
-        ? _C.purple.withOpacity(.12)
+        ? const Color(0xFFF1EDFF)
         : _C.surface(context);
+    // my own name is not needed on my bubbles ("You" everywhere looks busy)
+    final showWho =
+        first && (!mine || internal || widget.side != ChatSide.student);
     final textColor = internal
         ? const Color(0xFF5B4300)
         : (mine ? Colors.white : _C.text(context));
@@ -1644,53 +2163,70 @@ class _StageChatScreenState extends State<StageChatScreen> {
               ? 520
               : MediaQuery.of(context).size.width * .78,
         ),
-        margin: const EdgeInsets.symmetric(vertical: 4),
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 7),
+        margin: EdgeInsets.only(top: first ? 8 : 2, bottom: 1),
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
         decoration: BoxDecoration(
-          color: bubbleColor,
+          color: mine && !internal
+              ? null
+              : bubbleColor, // (colour OR gradient, not both)
+          gradient: mine && !internal
+              ? const LinearGradient(
+                  colors: [_C.navy, Color(0xFF2C6F9F)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                )
+              : null,
           borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(16),
-            topRight: const Radius.circular(16),
-            bottomLeft: Radius.circular(mine ? 16 : 4),
-            bottomRight: Radius.circular(mine ? 4 : 16),
+            topLeft: Radius.circular(!mine && first ? 4 : 18),
+            topRight: Radius.circular(mine && first ? 4 : 18),
+            bottomLeft: const Radius.circular(18),
+            bottomRight: const Radius.circular(18),
           ),
           border: internal
               ? Border.all(color: _C.noteBorder)
               : (!mine ? Border.all(color: _C.border(context)) : null),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(.04),
+              blurRadius: 4,
+              offset: const Offset(0, 1),
+            ),
+          ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (internal) ...[
-                  const Icon(
-                    Icons.lock_rounded,
-                    size: 11,
-                    color: Color(0xFF8A6A00),
-                  ),
-                  const SizedBox(width: 4),
-                ],
-                Flexible(
-                  child: Text(
-                    internal ? '$who • only trainer & manager see this' : who,
-                    style: GoogleFonts.poppins(
-                      color: internal
-                          ? const Color(0xFF8A6A00)
-                          : mine
-                          ? Colors.white.withOpacity(.75)
-                          : (role == 'manager' || role == 'admin'
-                                ? _C.purple
-                                : _C.teal),
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w700,
+            if (showWho)
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (internal) ...[
+                    const Icon(
+                      Icons.lock_rounded,
+                      size: 11,
+                      color: Color(0xFF8A6A00),
+                    ),
+                    const SizedBox(width: 4),
+                  ],
+                  Flexible(
+                    child: Text(
+                      internal ? '$who • only trainer & manager see this' : who,
+                      style: GoogleFonts.poppins(
+                        color: internal
+                            ? const Color(0xFF8A6A00)
+                            : mine
+                            ? Colors.white.withOpacity(.75)
+                            : (role == 'manager' || role == 'admin'
+                                  ? _C.purple
+                                  : _C.teal),
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 2),
+                ],
+              ),
+            if (showWho) const SizedBox(height: 2),
             SelectableText(
               '${m['text'] ?? ''}',
               style: GoogleFonts.poppins(
@@ -1702,14 +2238,27 @@ class _StageChatScreenState extends State<StageChatScreen> {
             const SizedBox(height: 2),
             Align(
               alignment: Alignment.bottomRight,
-              child: Text(
-                _when(m['at']),
-                style: GoogleFonts.poppins(
-                  color: mine && !internal
-                      ? Colors.white.withOpacity(.65)
-                      : _C.muted(context),
-                  fontSize: 9,
-                ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    _clock(m['at']),
+                    style: GoogleFonts.poppins(
+                      color: mine && !internal
+                          ? Colors.white.withOpacity(.7)
+                          : _C.muted(context),
+                      fontSize: 9,
+                    ),
+                  ),
+                  if (mine && !internal) ...[
+                    const SizedBox(width: 3),
+                    Icon(
+                      Icons.done_rounded,
+                      size: 12,
+                      color: Colors.white.withOpacity(.7),
+                    ), // ✓ sent
+                  ],
+                ],
               ),
             ),
           ],
@@ -1780,26 +2329,54 @@ class _StageChatScreenState extends State<StageChatScreen> {
                       fillColor: _note ? _C.noteBg : _C.soft(context),
                       isDense: true,
                       contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 11,
+                        horizontal: 16,
+                        vertical: 12,
                       ),
                       border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(22),
-                        borderSide: BorderSide.none,
+                        borderRadius: BorderRadius.circular(24),
+                        borderSide: BorderSide(color: _C.border(context)),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(24),
+                        borderSide: BorderSide(color: _C.border(context)),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(24),
+                        borderSide: BorderSide(
+                          color: _note ? _C.amber : _C.navy,
+                          width: 1.3,
+                        ),
                       ),
                     ),
                   ),
                 ),
                 const SizedBox(width: 8),
                 Material(
-                  color: _note ? _C.amber : _C.navy,
+                  color: Colors.transparent,
                   shape: const CircleBorder(),
                   child: InkWell(
                     customBorder: const CircleBorder(),
                     onTap: _sending ? null : _send,
-                    child: SizedBox(
+                    child: Ink(
                       width: 46,
                       height: 46,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: LinearGradient(
+                          colors: _note
+                              ? [_C.amber, const Color(0xFFF2A93B)]
+                              : [_C.navy, const Color(0xFF2C6F9F)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: _C.navy.withOpacity(.25),
+                            blurRadius: 8,
+                            offset: const Offset(0, 3),
+                          ),
+                        ],
+                      ),
                       child: _sending
                           ? const Padding(
                               padding: EdgeInsets.all(13),
