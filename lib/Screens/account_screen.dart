@@ -2522,6 +2522,14 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
   }
 
   String get _payNote => (payInfo['note'] ?? '').toString();
+  // 🏦 bank transfer (3rd way to pay) — shown only when the admin filled it
+  String get _accNo => (payInfo['accountNumber'] ?? '').toString();
+  String get _accName => (payInfo['accountName'] ?? '').toString();
+  String get _ifsc => (payInfo['ifsc'] ?? '').toString();
+  String get _bankName => (payInfo['bankName'] ?? '').toString();
+  String get _branch => (payInfo['branch'] ?? '').toString();
+  bool get _hasBank => _accNo.isNotEmpty && _ifsc.isNotEmpty;
+  String _payTab = 'qr'; // qr | upi | bank
 
   Future<void> _loadPayInfo() async {
     try {
@@ -3796,7 +3804,7 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
       child: Column(
         children: [
           Text(
-            "Scan & Pay",
+            "Pay your fee",
             style: GoogleFonts.poppins(
               color: textColor,
               fontSize: 16,
@@ -3805,7 +3813,7 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
           ),
           const SizedBox(height: 2),
           Text(
-            "PhonePe • Google Pay • Paytm • BHIM UPI",
+            "Choose any one way",
             textAlign: TextAlign.center,
             style: GoogleFonts.poppins(
               color: secondary,
@@ -3814,6 +3822,16 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
             ),
           ),
           const SizedBox(height: 10),
+          // 1️⃣ QR  2️⃣ UPI app  3️⃣ Bank — only the ways the admin set up
+          _payTabs(isDark, textColor, secondary),
+          const SizedBox(height: 12),
+          if (_tab == 'qr') ...[
+          Text(
+            "Scan with PhonePe • Google Pay • Paytm • BHIM",
+            textAlign: TextAlign.center,
+            style: GoogleFonts.poppins(color: secondary, fontSize: 10, fontWeight: FontWeight.w500),
+          ),
+          const SizedBox(height: 8),
           Container(
             width: qrSize,
             height: qrSize,
@@ -3839,6 +3857,7 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
                   )
                 : _assetQr(),
           ),
+          ],
           if (_payNote.isNotEmpty) ...[
             const SizedBox(height: 7),
             Text(
@@ -3851,8 +3870,12 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
               ),
             ),
           ],
-          if (_upiId.isNotEmpty) ...[
-            const SizedBox(height: 10),
+          if (_tab == 'bank') ...[
+            const SizedBox(height: 4),
+            _bankBox(isDark, textColor, secondary),
+          ],
+          if (_tab == 'upi' && _upiId.isNotEmpty) ...[
+            const SizedBox(height: 4),
             _upiBox(isDark, textColor, secondary),
             const SizedBox(height: 9),
             SizedBox(
@@ -3886,10 +3909,14 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
           _paymentStep(
             context,
             number: "1",
-            title: _upiId.isNotEmpty ? "Scan the QR or tap Pay" : "Scan the QR",
-            subtitle: _upiId.isNotEmpty
-                ? "Enter the amount in your UPI app and pay."
-                : "Complete your course fee payment.",
+            title: _tab == 'bank'
+                ? "Send by bank transfer"
+                : _tab == 'upi'
+                    ? "Tap Pay with UPI app"
+                    : "Scan the QR",
+            subtitle: _tab == 'bank'
+                ? "Add the account in your bank app (NEFT / IMPS) and send the fee."
+                : "Enter the amount in your UPI app and pay.",
           ),
           const SizedBox(height: 5),
           _paymentStep(
@@ -3904,6 +3931,163 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
             number: "3",
             title: "Upload & choose course",
             subtitle: "Pick the screenshot, then English or Hindi.",
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ===================================================================
+  // 💳 3 WAYS TO PAY — tabs (only the ways the admin filled in)
+  // ===================================================================
+  String get _tab {
+    if (_payTab == 'upi' && _upiId.isNotEmpty) return 'upi';
+    if (_payTab == 'bank' && _hasBank) return 'bank';
+    return 'qr';
+  }
+
+  Widget _payTabs(bool isDark, Color textColor, Color secondary) {
+    final tabs = <(String, IconData, String)>[
+      ('qr', Icons.qr_code_scanner_rounded, 'Scan QR'),
+      if (_upiId.isNotEmpty) ('upi', Icons.bolt_rounded, 'UPI app'),
+      if (_hasBank) ('bank', Icons.account_balance_rounded, 'Bank'),
+    ];
+    if (tabs.length == 1) return const SizedBox.shrink();
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: AppColors.navy.withOpacity(isDark ? 0.25 : 0.07),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          for (final t in tabs)
+            Expanded(
+              child: GestureDetector(
+                onTap: () => setState(() => _payTab = t.$1),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
+                  padding: const EdgeInsets.symmetric(vertical: 9),
+                  decoration: BoxDecoration(
+                    color: _tab == t.$1 ? AppColors.navy : Colors.transparent,
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(t.$2, size: 15, color: _tab == t.$1 ? Colors.white : secondary),
+                      const SizedBox(width: 5),
+                      Flexible(
+                        child: Text(
+                          t.$3,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.poppins(
+                            color: _tab == t.$1 ? Colors.white : textColor,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// 🏦 bank details — each line has its own Copy, plus "Copy all"
+  Widget _bankBox(bool isDark, Color textColor, Color secondary) {
+    Future<void> copy(String label, String value) async {
+      await Clipboard.setData(ClipboardData(text: value));
+      Get.snackbar(
+        "Copied",
+        "$label copied. Paste it in your bank app.",
+        backgroundColor: AppColors.navy,
+        colorText: Colors.white,
+        snackPosition: SnackPosition.TOP,
+        margin: const EdgeInsets.all(12),
+        duration: const Duration(seconds: 2),
+      );
+    }
+
+    Widget line(IconData icon, String label, String value, {bool big = false}) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: Row(
+            children: [
+              Icon(icon, size: 16, color: AppColors.teal),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(label,
+                        style: GoogleFonts.poppins(color: secondary, fontSize: 9, fontWeight: FontWeight.w500)),
+                    SelectableText(
+                      value,
+                      style: GoogleFonts.poppins(
+                        color: textColor,
+                        fontSize: big ? 15 : 12.5,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: big ? 0.8 : 0,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'Copy $label',
+                visualDensity: VisualDensity.compact,
+                onPressed: () => copy(label, value),
+                icon: const Icon(Icons.copy_rounded, size: 17, color: AppColors.teal),
+              ),
+            ],
+          ),
+        );
+
+    final all = [
+      if (_accName.isNotEmpty) 'Name: $_accName',
+      'Account: $_accNo',
+      'IFSC: $_ifsc',
+      if (_bankName.isNotEmpty) 'Bank: $_bankName${_branch.isNotEmpty ? ', $_branch' : ''}',
+    ].join('\n');
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+      decoration: BoxDecoration(
+        color: isDark ? Colors.white.withOpacity(0.05) : Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.teal.withOpacity(0.25)),
+      ),
+      child: Column(
+        children: [
+          if (_accName.isNotEmpty) line(Icons.badge_rounded, 'Account name', _accName),
+          line(Icons.account_balance_rounded, 'Account number', _accNo, big: true),
+          line(Icons.pin_rounded, 'IFSC code', _ifsc),
+          if (_bankName.isNotEmpty)
+            line(Icons.account_balance_wallet_rounded, 'Bank',
+                '$_bankName${_branch.isNotEmpty ? ' • $_branch' : ''}'),
+          const SizedBox(height: 4),
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: SizedBox(
+              width: double.infinity,
+              height: 42,
+              child: OutlinedButton.icon(
+                onPressed: () => copy('Bank details', all),
+                icon: const Icon(Icons.copy_all_rounded, size: 17),
+                label: Text('Copy all details',
+                    style: GoogleFonts.poppins(fontSize: 12, fontWeight: FontWeight.w700)),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.navy,
+                  side: BorderSide(color: AppColors.navy.withOpacity(0.3)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+              ),
+            ),
           ),
         ],
       ),
