@@ -395,8 +395,8 @@ class _HindiMainScreenState extends State<HindiMainScreen>
                             () => Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                if (ClassModeController.to.assemblyOn)
-                                  _buildAssemblyCard(),
+                                // 🎙 Sir's special class: no extra card — the normal
+                                //    stage "Join" takes the student to Sir's class
                                 if (ClassModeController.to.rainCoversAny(
                                       authController.userData['hindiAccess'],
                                     ) &&
@@ -1185,6 +1185,8 @@ class _HindiMainScreenState extends State<HindiMainScreen>
   }
 
   // 🎙 Special class card (everyone joins one class)
+  // (not shown any more — students join Sir's class from their normal stage Join)
+  // ignore: unused_element
   Widget _buildAssemblyCard() {
     final cm = ClassModeController.to;
     return GestureDetector(

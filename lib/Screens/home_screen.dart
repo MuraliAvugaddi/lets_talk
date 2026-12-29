@@ -619,7 +619,11 @@ class _LearnScreenState extends State<LearnScreen> with WidgetsBindingObserver {
     final bool rainForMe =
         !isOnlineStudent &&
         classMode.rainCoversAny(authController.userData['englishAccess']);
-    final bool showOnlineClasses = isOnlineStudent || rainForMe;
+    // 🎙 Sir's special class: NO extra card — every student taps the SAME stage
+    //    "Join" as every day and the server takes them to Sir's class.
+    //    (offline students get their stage Join buttons for that time too)
+    final bool showOnlineClasses =
+        isOnlineStudent || rainForMe || classMode.assemblyOn;
 
     final int unlocked = _unlockedStages();
     final int progressPercent = ((unlocked / 7) * 100).round();
@@ -733,6 +737,7 @@ class _LearnScreenState extends State<LearnScreen> with WidgetsBindingObserver {
             .where(
               (e) =>
                   isOnlineStudent ||
+                  classMode.assemblyOn ||
                   classMode.rainCovers('stage${e['stageNum']}'),
             )
             // 🎓 finished stage → no "join class" (its material stays open below)
@@ -748,8 +753,6 @@ class _LearnScreenState extends State<LearnScreen> with WidgetsBindingObserver {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (classMode.assemblyOn) _buildAssemblyCard(),
-
         if (rainForMe) _buildRainNotice(),
 
         if (authController.adminMessage.value != null &&
@@ -887,6 +890,8 @@ class _LearnScreenState extends State<LearnScreen> with WidgetsBindingObserver {
   }
 
   // 🎙 Special class card (everyone joins one class)
+  // (not shown any more — students join Sir's class from their normal stage Join)
+  // ignore: unused_element
   Widget _buildAssemblyCard() {
     final cm = ClassModeController.to;
     return GestureDetector(
