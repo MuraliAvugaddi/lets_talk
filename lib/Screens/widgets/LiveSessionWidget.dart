@@ -1810,6 +1810,10 @@ class _StudentAudioRoomScreenState extends State<StudentAudioRoomScreen>
     // 🔀 admin merges / unmerges sections → move to the right class by itself
     ClassSwitcher.watch(widget.call, widget.widgetRef, widget.userId);
 
+    // 👀 manager joins from the admin portal → "Manager <name> joined the class"
+    _seenWatchers = widget.call.watchers.value.toSet();
+    widget.call.watchers.addListener(_onWatchers);
+
     _netTimer = Timer.periodic(const Duration(seconds: 8), (_) async {
       final connected = await _checkInternetConnection();
       if (mounted && connected == _isPoorConnection) {
@@ -1821,6 +1825,7 @@ class _StudentAudioRoomScreenState extends State<StudentAudioRoomScreen>
   @override
   void dispose() {
     StudentClassChat.instance.onNotice = null; // minimized: hand + messages stay
+    widget.call.watchers.removeListener(_onWatchers);
     _sub?.cancel();
     _syncTimer?.cancel();
     _netTimer?.cancel();
@@ -1914,6 +1919,16 @@ class _StudentAudioRoomScreenState extends State<StudentAudioRoomScreen>
       }
     }
     _lastFlags = flags;
+  }
+
+  Set<String> _seenWatchers = {};
+
+  void _onWatchers() {
+    final now = widget.call.watchers.value.toSet();
+    for (final name in now.difference(_seenWatchers)) {
+      _notice('Manager $name joined the class', Icons.visibility_rounded, AppColors.navy);
+    }
+    _seenWatchers = now;
   }
 
   void _notice(String text, IconData icon, Color color) {
@@ -2317,6 +2332,19 @@ class _StudentAudioRoomScreenState extends State<StudentAudioRoomScreen>
                           AppColors.navy,
                         );
                       }),
+                      // 👀 manager watching from the admin portal
+                      ValueListenableBuilder<List<String>>(
+                        valueListenable: widget.call.watchers,
+                        builder: (_, names, __) => names.isEmpty
+                            ? const SizedBox.shrink()
+                            : _banner(
+                                Icons.visibility_rounded,
+                                names.length == 1
+                                    ? 'Manager ${names.first} is watching the class'
+                                    : 'Managers ${names.join(', ')} are watching the class',
+                                AppColors.navy,
+                              ),
+                      ),
                       if (_outsideBatchOwn != null)
                         _banner(
                           Icons.info_outline_rounded,

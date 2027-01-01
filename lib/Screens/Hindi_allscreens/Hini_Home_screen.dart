@@ -1,8 +1,8 @@
-
 import 'package:lets_talk/services/net_check.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:lets_talk/Screens/widgets/one_to_one_line.dart'; // 👤 1:1 class line
 import 'package:get/get.dart';
 import 'package:lets_talk/Screens/club/club_card.dart';
 import 'package:lets_talk/Controllers/authContoller.dart';
@@ -420,32 +420,35 @@ class _HindiMainScreenState extends State<HindiMainScreen>
                                 ),
                                 const SizedBox(height: 20),
                                 // 🎓 course completed → celebration card instead of "join class"
-                                if (StageAccess.completed(authController.userData, 'Hindi'))
+                                if (StageAccess.completed(
+                                  authController.userData,
+                                  'Hindi',
+                                ))
                                   const CourseCompletedCard(language: 'Hindi')
                                 else
-                                _buildOnlineCard(
-                                  context,
-                                  isDark: isDark,
-                                  surface: surface,
-                                  soft: soft,
-                                  text: text,
-                                  secondary: secondary,
-                                  border: border,
-                                  // 🎓 finished stages → no "join class" (material stays open below)
-                                  stages: [
-                                    for (
-                                      var i = 0;
-                                      i < onlineStages.length;
-                                      i++
-                                    )
-                                      if (!StageAccess.finished(
-                                        authController.userData,
-                                        'Hindi',
-                                        'stage${i + 1}',
-                                      ))
-                                        {...onlineStages[i], 'number': i + 1},
-                                  ],
-                                ),
+                                  _buildOnlineCard(
+                                    context,
+                                    isDark: isDark,
+                                    surface: surface,
+                                    soft: soft,
+                                    text: text,
+                                    secondary: secondary,
+                                    border: border,
+                                    // 🎓 finished stages → no "join class" (material stays open below)
+                                    stages: [
+                                      for (
+                                        var i = 0;
+                                        i < onlineStages.length;
+                                        i++
+                                      )
+                                        if (!StageAccess.finished(
+                                          authController.userData,
+                                          'Hindi',
+                                          'stage${i + 1}',
+                                        ))
+                                          {...onlineStages[i], 'number': i + 1},
+                                    ],
+                                  ),
                                 const SizedBox(height: 24),
                                 // 🗣 Hindi club of my current stage (all students of that stage)
                                 const ClubCard(language: 'Hindi'),
@@ -1355,7 +1358,8 @@ class _HindiMainScreenState extends State<HindiMainScreen>
                       ),
                     ),
                     Text(
-                      'Online live sessions',
+                      oneToOneLine('Hindi') ??
+                          'Online live sessions', // 👤 1:1 student: trainer + time
 
                       style: GoogleFonts.poppins(
                         color: secondary,
@@ -1372,7 +1376,7 @@ class _HindiMainScreenState extends State<HindiMainScreen>
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
-                  'ONLINE',
+                  oneToOneLine('Hindi') != null ? '1:1' : 'ONLINE',
                   style: GoogleFonts.poppins(
                     color: isDark ? AppColors.yellow : AppColors.deepNavy,
                     fontSize: 8,

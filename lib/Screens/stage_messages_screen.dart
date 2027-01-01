@@ -9,7 +9,9 @@ import 'package:lets_talk/services/stage_messages.dart';
 
 /// 🔔 Bell for the home screen header — red count = new messages
 class StageMessagesBell extends StatefulWidget {
-  const StageMessagesBell({super.key});
+  /// circle = round bell (new home header) • false = rounded square (old look)
+  final bool circle;
+  const StageMessagesBell({super.key, this.circle = false});
 
   @override
   State<StageMessagesBell> createState() => _StageMessagesBellState();
@@ -35,8 +37,9 @@ class _StageMessagesBellState extends State<StageMessagesBell> {
         height: 40,
         decoration: BoxDecoration(
           color: Colors.white.withValues(alpha: 0.11),
-          borderRadius: BorderRadius.circular(13),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
+          shape: widget.circle ? BoxShape.circle : BoxShape.rectangle,
+          borderRadius: widget.circle ? null : BorderRadius.circular(13),
+          border: Border.all(color: Colors.white.withValues(alpha: widget.circle ? 0.22 : 0.16)),
         ),
         child: Stack(
           clipBehavior: Clip.none,

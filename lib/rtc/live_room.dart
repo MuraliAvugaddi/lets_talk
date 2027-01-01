@@ -796,6 +796,23 @@ class Call {
   /// (their voice still plays when they speak). Server names them "observer_<id>".
   static bool _secret(lk.Participant p) => p.identity.startsWith('observer_');
 
+  /// 👀 managers watching this class from the admin portal (their names).
+  /// Never in the student list / count — shown as "Manager <name> is watching".
+  final ValueNotifier<List<String>> watchers = ValueNotifier<List<String>>(const []);
+
+  void _updateWatchers() {
+    final r = _room;
+    final names = r == null
+        ? <String>[]
+        : (r.remoteParticipants.values
+              .where(_secret)
+              .map((p) => p.name.trim().isEmpty ? 'Manager' : p.name.trim())
+              .toSet()
+              .toList()
+            ..sort());
+    if (!listEquals(names, watchers.value)) watchers.value = names;
+  }
+
   static bool _isStaffMeta(String? meta) {
     try {
       final d = jsonDecode(meta ?? '');
@@ -955,6 +972,7 @@ class Call {
       _webStartAudio(room);
     }
     _status = CallStatus.connected;
+    _updateWatchers(); // 👀 a manager may already be watching
     StreamVideo._active.add(this);
     ClassSound._attach(
       this,
@@ -1024,6 +1042,12 @@ class Call {
       // trainer gave / took the turn → heard / gated again
       _readMetadata(room.metadata);
       unawaited(_applyGain());
+    }
+    // 👀 a manager joined / left the class
+    if (event is lk.ParticipantConnectedEvent ||
+        event is lk.ParticipantDisconnectedEvent ||
+        event is lk.RoomReconnectedEvent) {
+      _updateWatchers();
     }
     if (event is lk.RoomReconnectingEvent) _status = CallStatus.reconnecting;
     if (event is lk.RoomReconnectedEvent) {
