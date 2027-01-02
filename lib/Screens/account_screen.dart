@@ -1,3 +1,4 @@
+import 'package:lets_talk/services/idem_key.dart'; // 🔁 double tap = one action
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -2714,6 +2715,7 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
         Uri.parse("${ApiEndpoints.baseUrl}/fee/upload-fee-screenshot"),
       );
       request.headers.addAll(_authHeaders);
+      request.headers.addAll(IdemKey.header('fee')); // 🔁 double tap = one upload
       request.fields['userId'] = _userId;
       request.fields['language'] = language;
       if (amount > 0)

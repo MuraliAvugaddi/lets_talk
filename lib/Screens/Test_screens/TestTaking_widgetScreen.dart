@@ -1,3 +1,4 @@
+import 'package:lets_talk/services/idem_key.dart'; // 🔁 double tap = one action
 import 'dart:async';
 
 import 'dart:convert';
@@ -827,7 +828,7 @@ class _TestTakingScreenState extends State<TestTakingScreen> {
 
         Uri.parse(ApiEndpoints.submitTest),
 
-        headers: _headers(json: true),
+        headers: {..._headers(json: true), ...IdemKey.header('test')}, // 🔁 double tap = one submit
 
         body: jsonEncode({
 
