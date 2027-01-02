@@ -4,7 +4,7 @@
 // import 'package:flutter/material.dart';
 // import 'package:flutter/services.dart';
 // import 'package:google_fonts/google_fonts.dart';
-// import 'package:lets_talk/Screens/widgets/one_to_one_line.dart'; // 👤 1:1 class line
+// import 'package:lets_talk/Screens/widgets/one_to_one_line.dart'; // 👤 1on1 class line
 // import 'package:get/get.dart';
 // import 'package:lets_talk/Screens/club/club_card.dart';
 // import 'package:lets_talk/Controllers/authContoller.dart';
@@ -1204,7 +1204,7 @@
 //                       ),
 //                     ),
 //                     Text(
-//                       oneToOneLine('English') ?? 'Online live sessions', // 👤 1:1 student: trainer + time
+//                       oneToOneLine('English') ?? 'Online live sessions', // 👤 1on1 student: trainer + time
 //                       style: GoogleFonts.poppins(
 //                         color: secondary,
 //                         fontSize: 8.8,
@@ -1223,7 +1223,7 @@
 //                   borderRadius: BorderRadius.circular(9),
 //                 ),
 //                 child: Text(
-//                   oneToOneLine('English') != null ? '1:1' : 'ONLINE',
+//                   oneToOneLine('English') != null ? '1on1' : 'ONLINE',
 //                   style: GoogleFonts.poppins(
 //                     // 🌙 dark mode: yellow text (navy was invisible on the dark card)
 //                     color: isDark ? AppColors.yellow : AppColors.deepNavy,

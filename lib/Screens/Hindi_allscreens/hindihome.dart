@@ -3,7 +3,7 @@
 // import 'package:flutter/material.dart';
 // import 'package:flutter/services.dart';
 // import 'package:google_fonts/google_fonts.dart';
-// import 'package:lets_talk/Screens/widgets/one_to_one_line.dart'; // 👤 1:1 class line
+// import 'package:lets_talk/Screens/widgets/one_to_one_line.dart'; // 👤 1on1 class line
 // import 'package:get/get.dart';
 // import 'package:lets_talk/Screens/club/club_card.dart';
 // import 'package:lets_talk/Controllers/authContoller.dart';
@@ -1208,7 +1208,7 @@
 //                       ),
 //                     ),
 //                     Text(
-//                       oneToOneLine('Hindi') ?? 'Online live sessions', // 👤 1:1 student: trainer + time
+//                       oneToOneLine('Hindi') ?? 'Online live sessions', // 👤 1on1 student: trainer + time
 
 //                       style: GoogleFonts.poppins(
 //                         color: secondary,
@@ -1225,7 +1225,7 @@
 //                   borderRadius: BorderRadius.circular(8),
 //                 ),
 //                 child: Text(
-//                   oneToOneLine('Hindi') != null ? '1:1' : 'ONLINE',
+//                   oneToOneLine('Hindi') != null ? '1on1' : 'ONLINE',
 //                   style: GoogleFonts.poppins(
 //                     color: isDark ? AppColors.yellow : AppColors.deepNavy,
 //                     fontSize: 8,

@@ -1,9 +1,9 @@
 import 'package:get/get.dart';
 import 'package:lets_talk/Controllers/authContoller.dart';
 
-/// 👤 ONE-BY-ONE (1:1) student: his private online class with one trainer at his own time.
-/// Returns "👤 1:1 with Raju • 5:30 AM – 7:00 AM" for that language, or null (normal class).
-/// The Join button needs no change: the server sends a 1:1 student to his own room.
+/// 👤 ONE-BY-ONE (1on1) student: his private online class with one trainer at his own time.
+/// Returns "👤 1on1 with Raju • 5:30 AM – 7:00 AM" for that language, or null (normal class).
+/// The Join button needs no change: the server sends a 1on1 student to his own room.
 String? oneToOneLine(String language) {
   try {
     final o = Get.find<AuthController>().userData['oneToOne'];
@@ -17,7 +17,7 @@ String? oneToOneLine(String language) {
     }
 
     final who = '${o['trainerName'] ?? ''}'.trim();
-    return '👤 1:1${who.isEmpty ? '' : ' with $who'} • ${t(o['start'])} – ${t(o['end'])}';
+    return '👤 1on1${who.isEmpty ? '' : ' with $who'} • ${t(o['start'])} – ${t(o['end'])}';
   } catch (_) {
     return null;
   }
